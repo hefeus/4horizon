@@ -25,7 +25,8 @@ function load() {
     if (j && typeof j.chars === 'object' && j.chars) Object.keys(j.chars).slice(0, MAX_CHARS).forEach(n => {
       const c = j.chars[n];
       if (!okName(n) || !c || num(c.caught) === null || num(c.balls) === null) return;
-      db.chars[n] = { caught: num(c.caught), balls: num(c.balls), at: num(c.at) || 0, sinceCaught: num(c.sinceCaught) || 0, sinceBalls: num(c.sinceBalls) || 0 };
+      const at = (typeof c.at === 'number' && isFinite(c.at) && c.at > 0 && c.at < 1e14) ? Math.floor(c.at) : 0;          // a time in ms (~1.7e12): num() caps at 1e9 for counts, so the time was lost after every restart ("from Perfil 498911 h ago", reported 2026-11-30)
+      db.chars[n] = { caught: num(c.caught), balls: num(c.balls), at: at, sinceCaught: num(c.sinceCaught) || 0, sinceBalls: num(c.sinceBalls) || 0 };
     });
   } catch (e) {}
   return db;
