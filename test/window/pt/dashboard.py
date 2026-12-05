@@ -134,6 +134,8 @@ EXACT = {
   # lang-76+: Eevee items (Pelo de Eevee, Sangue de Eevee) also have their own header counter
   'Pelos de Eevee picked up today': 'Pelos de Eevee pegos hoje',
   'Sangues de Eevee picked up today': 'Sangues de Eevee pegos hoje',
+  'Chaves de Chefe picked up today': 'Chaves de Chefe pegas hoje',          # lang-77
+  'Rare drop: {item} ×{n}': 'Drop raro: {item} ×{n}',          # lang-77: a drop of a special item that sells for $0 (Chave de Chefe)
   'Only the Overview uses these choices. The incubators show only while an account is breeding. Great catches and valuable drops also follow Settings \u203a Notifications.':
     'Só a Visão geral usa estas escolhas. As incubadoras só aparecem enquanto uma conta está fazendo breeding. As ótimas capturas e os drops valiosos também seguem Configurações \u203a Notificações.',
   'Today (daily totals)': 'Hoje (totais do dia)', 'Live totals (per hour)': 'Totais ao vivo (por hora)', 'Incubators': 'Incubadoras', 'Latest captures': 'Últimas capturas',

@@ -351,13 +351,13 @@
   #dropsList .row.hot .q { color: rgba(227, 192, 107, .75); }
   #dropsList .row.top { background: linear-gradient(90deg, rgba(227, 192, 107, .30), rgba(227, 192, 107, .08)); border-color: rgba(227, 192, 107, .8); box-shadow: inset 3px 0 0 var(--gold), 0 0 14px rgba(227, 192, 107, .22); }
   #dropsList .row.pinned { border-style: dashed; border-color: var(--gold); }        /* owner choice 2026-11-22: a dashed gold border instead of an outline */
-  /* lang-76+: Eevee rows (Pelo de Eevee tan, Sangue de Eevee red) override the gold hot/top tints with their own colour. --eevee is set inline per row. */
-  #dropsList .row.eevee { background: linear-gradient(90deg, color-mix(in srgb, var(--eevee) 24%, transparent), color-mix(in srgb, var(--eevee) 6%, transparent)); border-color: color-mix(in srgb, var(--eevee) 70%, transparent); box-shadow: inset 3px 0 0 var(--eevee), 0 0 12px color-mix(in srgb, var(--eevee) 25%, transparent); }
-  #dropsList .row.eevee .nm { color: var(--eevee); font-weight: 700; }
-  #dropsList .row.eevee .q { color: color-mix(in srgb, var(--eevee) 75%, transparent); }
-  #dropsList .row.eevee .gold { color: var(--eevee); }
-  #dropsList .row.eevee.pinned { border-color: var(--eevee); }                        /* the pinned-dashed border uses the row's colour, not gold */
-  #dropsList .row.eevee.pinned .pin { color: var(--eevee); }
+  /* lang-76+: Eevee rows (Pelo de Eevee tan, Sangue de Eevee red) override the gold hot/top tints with their own colour. --special is set inline per row. */
+  #dropsList .row.special { background: linear-gradient(90deg, color-mix(in srgb, var(--special) 24%, transparent), color-mix(in srgb, var(--special) 6%, transparent)); border-color: color-mix(in srgb, var(--special) 70%, transparent); box-shadow: inset 3px 0 0 var(--special), 0 0 12px color-mix(in srgb, var(--special) 25%, transparent); }
+  #dropsList .row.special .nm { color: var(--special); font-weight: 700; }
+  #dropsList .row.special .q { color: color-mix(in srgb, var(--special) 75%, transparent); }
+  #dropsList .row.special .gold { color: var(--special); }
+  #dropsList .row.special.pinned { border-color: var(--special); }                        /* the pinned-dashed border uses the row's colour, not gold */
+  #dropsList .row.special.pinned .pin { color: var(--special); }
   #dropsList .row .pin { appearance: none; -webkit-appearance: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; color: var(--dim2); font-size: 13px; line-height: 1; opacity: .5; transition: opacity .15s, color .15s; }
   #dropsList .row:hover .pin, #dropsList .row.pinned .pin { opacity: 1; }
   #dropsList .row.pinned .pin { color: var(--gold); }
@@ -388,9 +388,9 @@
   #todayList .ev .tx .who { color: var(--dim); }
   #todayList .ev.shiny { border-color: rgba(255, 216, 107, .55); background: linear-gradient(90deg, rgba(255, 216, 107, .14), rgba(255, 143, 208, .05)); }
   #todayList .ev.shiny .mk, #todayList .ev.drop .mk { color: var(--gold); }
-  /* lang-76: an Eevee drop in Today's highlights has its own colour (--eevee, set on the row), like its row in Session drops */
-  #todayList .ev.eevee { border-color: color-mix(in srgb, var(--eevee) 70%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--eevee) 24%, transparent), color-mix(in srgb, var(--eevee) 6%, transparent)); box-shadow: inset 3px 0 0 var(--eevee), 0 0 12px color-mix(in srgb, var(--eevee) 25%, transparent); }          /* exactly as #dropsList .row.eevee */
-  #todayList .ev.eevee .mk, #todayList .ev.eevee .it { color: var(--eevee); } #todayList .ev.eevee .it { font-weight: 700; }
+  /* lang-76: an Eevee drop in Today's highlights has its own colour (--special, set on the row), like its row in Session drops */
+  #todayList .ev.special { border-color: color-mix(in srgb, var(--special) 70%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--special) 24%, transparent), color-mix(in srgb, var(--special) 6%, transparent)); box-shadow: inset 3px 0 0 var(--special), 0 0 12px color-mix(in srgb, var(--special) 25%, transparent); }          /* exactly as #dropsList .row.special */
+  #todayList .ev.special .mk, #todayList .ev.special .it { color: var(--special); } #todayList .ev.special .it { font-weight: 700; }
   #todayList .ev.catch .mk { color: var(--purple); } #todayList .ev.hunt .mk { color: var(--teal); }
   /* lang-76 (owner's choice 2026-11-26): a whole coloured row for a shiny, an Eevee drop, a hatched egg (green) and an evolution (white); the other kinds colour their icon only */
   #todayList .ev.egg { --tint: var(--green); } #todayList .ev.evo { --tint: #ffffff; }
@@ -1234,12 +1234,12 @@ window.addEventListener('message', e => {
 const TODAY_KEY_OLD = '4h.today', TODAY_KEY_PRE = '4h.today.', TODAY_DAYS_BACK = 6, TODAY_MAX = 400, GREAT_IV = 170, GREAT_Q = 1.75;
 const dayOf = ms => { const d = new Date(ms); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 // lang-75: counters for the Today's highlights header: shiny captured (rainbow pokeball), shiny stones, adupokes; lang-76+: Pelo de Eevee (fur) and Sangue de Eevee (blood). Kept with the day.
-const TODAY_ZERO_COUNTS = () => ({ shiny: 0, shinyStone: 0, adupoke: 0, eeveeFur: 0, eeveeBlood: 0 });
+const TODAY_ZERO_COUNTS = () => ({ shiny: 0, shinyStone: 0, adupoke: 0, eeveeFur: 0, eeveeBlood: 0, bossKey: 0 });          // lang-77: + Chave de Chefe
 // lang-75: each day is its own localStorage entry (4h.today.<YYYY-MM-DD>), up to 7 days (today + the 6 days before). An older 4h.today key, if any, is moved to its own date on first load.
 const todayParse = raw => { let o = null; try { o = JSON.parse(raw); } catch (e) {} if (!o || typeof o !== 'object' || !o.date || !Array.isArray(o.items)) return null;
   const items = o.items.filter(x => x && typeof x === 'object' && typeof x.t === 'number' && typeof x.kind === 'string' && x.p && typeof x.p === 'object').slice(0, TODAY_MAX);
   const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 && v < 1e6) ? Math.round(v) : 0;
-  const c = o.counts && typeof o.counts === 'object' ? { shiny: num(o.counts.shiny), shinyStone: num(o.counts.shinyStone), adupoke: num(o.counts.adupoke), eeveeFur: num(o.counts.eeveeFur), eeveeBlood: num(o.counts.eeveeBlood) } : TODAY_ZERO_COUNTS();
+  const c = o.counts && typeof o.counts === 'object' ? { shiny: num(o.counts.shiny), shinyStone: num(o.counts.shinyStone), adupoke: num(o.counts.adupoke), eeveeFur: num(o.counts.eeveeFur), eeveeBlood: num(o.counts.eeveeBlood), bossKey: num(o.counts.bossKey) } : TODAY_ZERO_COUNTS();
   const keys = Array.isArray(o.keys) ? o.keys.filter(k => typeof k === 'string').slice(-2000) : [];
   // lang-76+: the per-session baseline, so a reload in the middle of a session keeps counting from the right place (regression reported 2026-11-23: a reload during a session lost the next drop).
   const base = {}; if (o.base && typeof o.base === 'object') Object.keys(o.base).slice(0, 8).forEach(k => { const b = o.base[k]; if (b && typeof b === 'object' && typeof b.dropSid === 'string') { const bd = {}; if (b.drops && typeof b.drops === 'object') Object.keys(b.drops).slice(0, 40).forEach(n => { if (typeof b.drops[n] === 'number' && b.drops[n] >= 0) bd[String(n).slice(0, 60)] = b.drops[n]; }); base[String(k).slice(0, 4)] = { dropSid: String(b.dropSid).slice(0, 40), drops: bd }; } });
@@ -1289,9 +1289,9 @@ function todayCatch(a, ev) {
 }
 // lang-75: a drop of a counted item (shiny-stone / adupoke): bumps the day's counter. Kept per account+session, so a reload of the window does not double it.
 // lang-76: Pelo de Eevee and Sangue de Eevee: rare but sold for little, so they have their own colour (Session drops and Today's highlights) and are never hidden by the "valuable drop" price
-const EEVEE_ITEMS = { 'eevee-fur': { cls: 'fur', col: '#a0703c' }, 'eevee-blood': { cls: 'blood', col: '#b23b3b' }, 'Pelo de Eevee': { cls: 'fur', col: '#a0703c' }, 'Sangue de Eevee': { cls: 'blood', col: '#b23b3b' } };          // owner 2026-11-26: Pelo a deeper brown (the tan #c9a67a looked like the gold of a shiny)
-const eeveeItem = (id, name) => (id && EEVEE_ITEMS[id]) || (name && EEVEE_ITEMS[name]) || null;
-const TODAY_DROPS = { 'shiny-stone': 'shinyStone', 'adupoke': 'adupoke', 'eevee-fur': 'eeveeFur', 'eevee-blood': 'eeveeBlood', 'Pedra Shiny': 'shinyStone', 'Adupoke': 'adupoke', 'Pelo de Eevee': 'eeveeFur', 'Sangue de Eevee': 'eeveeBlood' };          // lang-75/76: by the game's id and by the localized name (an older ws-reader has no id)
+const SPECIAL_ITEMS = { 'eevee-fur': { cls: 'fur', col: '#a0703c' }, 'eevee-blood': { cls: 'blood', col: '#b23b3b' }, 'Pelo de Eevee': { cls: 'fur', col: '#a0703c' }, 'Sangue de Eevee': { cls: 'blood', col: '#b23b3b' }, 'boss-key': { cls: 'key', col: '#8f7cff' }, 'Chave de Chefe': { cls: 'key', col: '#8f7cff' } };          // lang-77: the Chave de Chefe (boss key, sells for $0, 0.01% per kill from Hoenn on) is indigo          // owner 2026-11-26: Pelo a deeper brown (the tan #c9a67a looked like the gold of a shiny)
+const specialItem = (id, name) => (id && SPECIAL_ITEMS[id]) || (name && SPECIAL_ITEMS[name]) || null;
+const TODAY_DROPS = { 'shiny-stone': 'shinyStone', 'adupoke': 'adupoke', 'eevee-fur': 'eeveeFur', 'eevee-blood': 'eeveeBlood', 'Pedra Shiny': 'shinyStone', 'Adupoke': 'adupoke', 'Pelo de Eevee': 'eeveeFur', 'Sangue de Eevee': 'eeveeBlood', 'boss-key': 'bossKey', 'Chave de Chefe': 'bossKey' };          // lang-75/76: by the game's id and by the localized name (an older ws-reader has no id)
 // lang-76+: the dedup key uses the CUMULATIVE total (`total`), not the increment (`add`): two separate drops of the same item in the same session have different totals but the same increment (regression reported 2026-11-23: 4 Adupokes in the list but the counter showed 3).
 function todayDropCount(a, sid, name, add, total) {
   const key = 'dc:' + a.idx + ':' + sid + ':' + name + ':' + total;
@@ -1313,7 +1313,7 @@ function todayScan() {
       if (b.dropSid === sid && b.drops) {
         Object.keys(q).forEach(n => {
           const d = q[n], unit = typeof d.value === 'number' ? d.value / d.qty : null, more = d.qty - (b.drops[n] || 0);
-          if (more > 0 && unit !== null && (unit >= minDrop() || eeveeItem(d.id, n))) todayAdd(a, 'drop', { item: n, id: d.id || '', n: more, each: unit }, 'd:' + a.idx + ':' + sid + ':' + n + ':' + d.qty);          // lang-76: Eevee items are always kept, whatever the "valuable drop" price
+          if (more > 0 && unit !== null && (unit >= minDrop() || specialItem(d.id, n))) todayAdd(a, 'drop', { item: n, id: d.id || '', n: more, each: unit }, 'd:' + a.idx + ':' + sid + ':' + n + ':' + d.qty);          // lang-76: Eevee items are always kept, whatever the "valuable drop" price
           if (more > 0 && (TODAY_DROPS[d.id] || TODAY_DROPS[n])) todayDropCount(a, sid, (TODAY_DROPS[d.id] ? d.id : n), more, d.qty);          // lang-75: the header counters (independent of the "valuable drop" rule); the item's id if the reader sends it, else its name. Pass `more` and `d.qty` (cumulative) so the dedup key is unique per drop message.
           if (more > 0) dropBumped = true;
         });
@@ -1348,7 +1348,11 @@ function todayScan() {
 function todayText(x) {
   const p = x.p || {}, e = v => esc(String(v === undefined ? '' : v));
   if (x.kind === 'shiny' || x.kind === 'catch') { const what = e(p.name) + (p.iv !== '' && p.iv !== undefined ? ' \u00b7 IV ' + e(p.iv) + '/' + e(p.max) : '') + (p.rarity ? ' \u00b7 ' + e(p.rarity) : ''); return x.kind === 'shiny' ? t('Shiny captured: {what}', { what: what }) : t('Great catch: {what}', { what: what }); }
-  if (x.kind === 'drop') return t('Valuable drop: {item} \u00d7{n} \u00b7 {each} each', { item: eeveeItem(p.id, p.item) ? '<b class="it">' + e(p.item) + '</b>' : e(p.item), n: e(p.n), each: '$' + fmt(Number(p.each) || 0) });          // lang-76: an Eevee item's name is in its colour, as in Session drops
+  if (x.kind === 'drop') {          // lang-76: a special item's name is in its colour, as in Session drops; lang-77: one that sells for $0 (Chave de Chefe) is a "Rare drop", with no price
+    const item = specialItem(p.id, p.item) ? '<b class="it">' + e(p.item) + '</b>' : e(p.item);
+    if (!(Number(p.each) > 0)) return t('Rare drop: {item} \u00d7{n}', { item: item, n: e(p.n) });
+    return t('Valuable drop: {item} \u00d7{n} \u00b7 {each} each', { item: item, n: e(p.n), each: '$' + fmt(Number(p.each) || 0) });
+  }
   if (x.kind === 'evo') return t('Evolved: {from} \u2192 {to}', { from: e(p.from), to: e(p.to) });
   if (x.kind === 'hunt') return t('New hunt unlocked: {hunt} (level {n})', { hunt: e(p.hunt), n: e(p.n) });
   if (x.kind === 'egg') return t('Egg hatched: {name}', { name: (p.shiny ? '\u2726 ' : '') + (p.name ? e(p.name) : t('an egg')) });
@@ -1359,7 +1363,7 @@ const TODAY_ICON = { shiny: '\u2726', catch: '\u2605', drop: '$', egg: '\u25cf',
 // lang-75: an event shows only if its kind is ticked in the gear (sumCfg.ovTodayOff), AND, for great catches and valuable drops, it meets the Notifications rule
 const ovTodayOn = k => !sumCfg.ovTodayOff[k];
 const todayShown = x => ovTodayOn(x.kind) && (x.kind === 'catch' ? isGreatCatch(x.p && x.p.iv !== '' ? Number(x.p.iv) : null, qualityOf(x.p || {}), x.p && x.p.rarity)
-  : x.kind === 'drop' ? (Number(x.p && x.p.each) >= minDrop() || !!eeveeItem(x.p && x.p.id, x.p && x.p.item)) : true);          // lang-76: Eevee items always show
+  : x.kind === 'drop' ? (Number(x.p && x.p.each) >= minDrop() || !!specialItem(x.p && x.p.id, x.p && x.p.item)) : true);          // lang-76: Eevee items always show
 // lang-75: what the user is looking at now: the live day (today), or a snapshot of a past day from storage, or a known past day with no stored data (empty)
 function todayViewed() {
   if (viewDate === today.date) return { date: today.date, items: today.items, counts: today.counts || TODAY_ZERO_COUNTS(), stored: true, live: true };
@@ -1393,12 +1397,13 @@ function drawToday() {
   if (c.adupoke > 0) parts.push('<span class="tc adu" title="' + esc(t('Adupokes picked up today')) + '"><img class="ic" src="item-icons/adupoke.png" alt="" onerror="this.remove()"><b>' + fmt(c.adupoke) + '</b></span>');
   if (c.eeveeFur > 0) parts.push('<span class="tc fur" title="' + esc(t('Pelos de Eevee picked up today')) + '"><img class="ic" src="item-icons/eevee-fur.png" alt="" onerror="this.remove()"><b>' + fmt(c.eeveeFur) + '</b></span>');
   if (c.eeveeBlood > 0) parts.push('<span class="tc blood" title="' + esc(t('Sangues de Eevee picked up today')) + '"><img class="ic" src="item-icons/eevee-blood.png" alt="" onerror="this.remove()"><b>' + fmt(c.eeveeBlood) + '</b></span>');
+  if (c.bossKey > 0) parts.push('<span class="tc key" title="' + esc(t('Chaves de Chefe picked up today')) + '"><img class="ic" src="item-icons/boss-key.png" alt="" onerror="this.remove()"><b>' + fmt(c.bossKey) + '</b></span>');          // lang-77
   tot.innerHTML = parts.join('');
   const html = items.length ? items.map(x => {
     const d = new Date(x.t), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     const a = accounts[x.acc], who = a ? accName(a) : esc(x.name);
-    const tx = todayText(x), ev = x.kind === 'drop' ? eeveeItem(x.p && x.p.id, x.p && x.p.item) : null;          // lang-76: an Eevee drop has its own colour, as in Session drops
-    return '<div class="ev ' + esc(x.kind) + (ev ? ' eevee' : '') + '"' + (ev ? ' style="--eevee:' + ev.col + '"' : '') + '><span class="when">' + hm + '</span><span class="mk">' + (TODAY_ICON[x.kind] || '\u2022') + '</span><span class="tx" title="' + esc(tx.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&')) + '"><span class="dot" style="background:' + COLORS[x.acc % COLORS.length] + '"></span> <span class="who">' + who + ':</span> ' + tx + '</span></div>';
+    const tx = todayText(x), ev = x.kind === 'drop' ? specialItem(x.p && x.p.id, x.p && x.p.item) : null;          // lang-76: an Eevee drop has its own colour, as in Session drops
+    return '<div class="ev ' + esc(x.kind) + (ev ? ' special' : '') + '"' + (ev ? ' style="--special:' + ev.col + '"' : '') + '><span class="when">' + hm + '</span><span class="mk">' + (TODAY_ICON[x.kind] || '\u2022') + '</span><span class="tx" title="' + esc(tx.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&')) + '"><span class="dot" style="background:' + COLORS[x.acc % COLORS.length] + '"></span> <span class="who">' + who + ':</span> ' + tx + '</span></div>';
   }).join('') : '<div class="empty">' + (V.stored || V.live ? t('Nothing yet today. Shinies, great catches and valuable drops (as set in Settings \u203a Notifications), hatched eggs, evolutions and new hunts show here, from 00:00 to 23:59, also after the app is closed and opened again.')
     : t('4horizon was not running on this day: there is nothing to show.')) + '</div>';
   if (list.dataset.html !== html) { list.dataset.html = html; list.innerHTML = html; }
@@ -1620,16 +1625,16 @@ function drawDropsCombined() {
     });
   });
   // lang-76+: Pelo de Eevee and Sangue de Eevee are always highlighted (rare, low price, their own colour), independent of the "hot" threshold
-  const eeveeOf = r => eeveeItem(r.id, r.name);
+  const specialOf = r => specialItem(r.id, r.name);
   // sort: pinned first (most valuable among pinned first), then Eevee items, then expensive (price of one >= hot), then the rest by total value
-  const sortRule = (x, y) => ((!!eeveeOf(y)) - (!!eeveeOf(x))) || ((y.each >= DROP_HOT) - (x.each >= DROP_HOT)) || (x.each >= DROP_HOT ? ((y.each || 0) - (x.each || 0)) : 0) || ((y.value || 0) - (x.value || 0)) || ((y.qty || 0) - (x.qty || 0));
+  const sortRule = (x, y) => ((!!specialOf(y)) - (!!specialOf(x))) || ((y.each >= DROP_HOT) - (x.each >= DROP_HOT)) || (x.each >= DROP_HOT ? ((y.each || 0) - (x.each || 0)) : 0) || ((y.value || 0) - (x.value || 0)) || ((y.qty || 0) - (x.qty || 0));
   const rows = Object.values(by).sort((x, y) => (!!sumCfg.dropsPins[y.name] - !!sumCfg.dropsPins[x.name]) || sortRule(x, y));
   cnt.textContent = rows.length ? String(rows.length) : '';
   cnt.classList.toggle('hidden', !rows.length);
   const html = rows.length ? rows.map(r => {
-    const ev = eeveeOf(r);
-    const tier = ev ? ' hot top eevee' : r.each >= DROP_TOP ? ' hot top' : r.each >= DROP_HOT ? ' hot' : '';
-    const style = ev ? ' style="--eevee:' + ev.col + '"' : '';
+    const ev = specialOf(r);
+    const tier = ev ? ' hot top special' : r.each >= DROP_TOP ? ' hot top' : r.each >= DROP_HOT ? ' hot' : '';
+    const style = ev ? ' style="--special:' + ev.col + '"' : '';
     const pinned = !!sumCfg.dropsPins[r.name];
     const pinTip = pinned ? t('Unpin') : t('Pin to the top');
     const who = Object.keys(r.byAcc).map(i => '<i style="--c:' + COLORS[i % COLORS.length] + '" title="' + esc(accName(accounts[i])) + ': \u00d7' + fmt(r.byAcc[i]) + '"></i>').join('');
