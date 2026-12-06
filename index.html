@@ -636,7 +636,18 @@
       try { if (dash.contentWindow) dash.contentWindow.postMessage({ type: 'bar', hidden: ui.nobar, update: up }, '*'); } catch (e) {}
     }
     function setBar(hidden) { ui.nobar = hidden === true; applyUI(); }
-    document.getElementById('btnSimple').onclick = () => { ui.simple = !ui.simple; if (!ui.simple) followed = null; applyUI(); };   // (forgetting it makes followSummary send the expanded screen again)
+    document.getElementById('btnSimple').onclick = () => { ui.simple = !ui.simple; if (!ui.simple) followed = null; applyUI(); };
+    // lang-78: Ctrl+1..4 (Cmd on a Mac; the main process sends the number): expand that screen, even a hidden one; another number switches (the mini screens follow);
+    // the number of the screen that is expanded goes to the Summary (Simple). A screen beyond the "Game panels" setting: nothing. The keyboard goes into the screen.
+    function screenKey(n) {
+      if (!inUse(n)) return;
+      if (ui.simple) { ui.simple = false; followed = null; ui.solo = n; }
+      else if (ui.solo === n) { ui.simple = true; ui.solo = null; }
+      else ui.solo = n;
+      applyUI();
+      if (!ui.simple) { const wv = document.getElementById('p' + n); try { if (wv) wv.focus(); } catch (e) {} }
+    }
+    if (api.onScreen) api.onScreen(screenKey);   // (forgetting it makes followSummary send the expanded screen again)
     document.getElementById('btnPanel').onclick = () => { ui.panel = !ui.panel; applyUI(); };
 
     // ---------- economy mode (turned on and off by hand only) ----------
@@ -852,7 +863,7 @@
         el.querySelector('.zv').title = mini ? t('The zoom of the mini screens. Click to go back to 150%') : t('Click to go back to 100%');
         const ex = el.querySelector('.ex');
         const solo = ui.solo === n;
-        ex.title = solo ? t('Back to all panels') : t('Expand: show only this panel');
+        ex.title = (solo ? t('Back to all panels') : t('Expand: show only this panel')) + ' (' + (/Mac/.test(navigator.platform) ? '\u2318' : 'Ctrl+') + n + ')';          // lang-78: its keyboard shortcut
         if (ex.dataset.solo !== String(solo)) { ex.dataset.solo = String(solo); ex.innerHTML = solo ? SVG_RESTORE : SVG_EXPAND; }
         // lang-73: the strip arrow, only in the expanded header, and only when there is another screen to show
         const st = el.querySelector('.st'), others = [1, 2, 3, 4].some(k => k !== n && isOn(k));

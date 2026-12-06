@@ -55,7 +55,12 @@ function createWindow() {
   // lang-71: Ctrl+B shows or hides the top bar, and F11 turns full screen on and off, wherever the keyboard is (the window, the Summary, a game screen).
   // Only these two keys are taken from the page. (F11 came with Electron's own menu, which is removed: see app.whenReady below.)
   const barKey = (event, input) => {
-    if (!input || input.type !== 'keyDown' || input.alt || input.meta) return;
+    if (!input || input.type !== 'keyDown' || input.alt) return;
+    // lang-78: Ctrl+1..4 (Cmd+1..4 on a Mac), on the number row or the numpad: expand that game screen; the same number again goes to the Summary (Simple)
+    const mac = process.platform === 'darwin', mod = mac ? (input.meta && !input.control) : (input.control && !input.meta);
+    const dig = /^(?:Digit|Numpad)([1-4])$/.exec(String(input.code || '')) || (!input.code && /^([1-4])$/.exec(String(input.key || '')));
+    if (mod && !input.shift && dig) { event.preventDefault(); if (win && !win.isDestroyed()) win.webContents.send('screen', Number(dig[1])); return; }
+    if (input.meta) return;
     if (input.control && !input.shift && String(input.key).toLowerCase() === 'b') {
       event.preventDefault();
       if (win && !win.isDestroyed()) win.webContents.send('bar', 'toggle');
