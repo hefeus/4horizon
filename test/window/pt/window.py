@@ -66,6 +66,7 @@ EXACT = {
   'Simple alerts': 'Alertas simples', 'A shiny is captured': 'Um shiny é capturado', 'New hunt unlocks': 'Nova hunt liberada', 'Battle pass mission done': 'Missão do passe de batalha concluída',
   'Daily mission done': 'Missão diária concluída', 'Egg ready to hatch': 'Ovo pronto para chocar', 'Account stopped': 'Conta parada',
   'Pelo / Sangue de Eevee drop': 'Drop de Pelo / Sangue de Eevee',          # lang-76+: the alert tick box in Simple alerts
+  'Chave de Chefe drop': 'Drop de Chave de Chefe',          # lang-78
   'Min. hunting': 'Min. caçando', 'No kills (s)': 'Sem kills (s)', 'No data (s)': 'Sem dados (s)',
   'History': 'Histórico', 'Daily totals, saved on this computer': 'Totais do dia, guardados neste computador', 'until': 'até',
   # lang-73: Settings › Grid, and the strip of mini screens beside an expanded screen
