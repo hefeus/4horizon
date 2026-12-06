@@ -126,7 +126,14 @@ function hookConsole() {
     const orig = console[level];
     if (typeof orig !== 'function' || orig.__diag) return;
     const wrapped = function () {
-      try { push(logs, MAX_LOGS, { t: Date.now(), level: level, text: scrub(Array.prototype.map.call(arguments, asText).join(' ')).slice(0, 400) }); } catch (e) {}
+      try {
+        const text = scrub(Array.prototype.map.call(arguments, asText).join(' ')).slice(0, 400), now = Date.now();
+        // lang-77: a line that is the same as one of the last 30 is folded into it (kept once, at its newest time, with a count and the time of the first):
+        // the game page's blocked Facebook pixel ("Failed to load URL ... ERR_BLOCKED_BY_CSP", ~30 times in 37 min) pushed every useful line out of the log (reported 2026-12-05)
+        let k = -1; for (let i = logs.length - 1; i >= Math.max(0, logs.length - 30); i--) if (logs[i].text === text && logs[i].level === level) { k = i; break; }
+        if (k >= 0) { const old = logs.splice(k, 1)[0]; logs.push({ t: now, level: level, text: text, n: (old.n || 1) + 1, first: old.first || old.t }); }
+        else push(logs, MAX_LOGS, { t: now, level: level, text: text });
+      } catch (e) {}
       return orig.apply(console, arguments);
     };
     wrapped.__diag = true;
@@ -513,7 +520,7 @@ function collect() {
   try { out.economy = require('./economy').info(); } catch (e) { out.economy = undefined; }          // economy mode: is it on, and what the samples of the last 24 hours say
   try { out.supplies = require('./supplies').info(); } catch (e) { out.supplies = undefined; }        // the items that end with "-ball" and were not counted as balls        // the button of the top bar that opens or closes the Hunt Analyzer of the game
   out.errors = errors.map(x => ({ ageSec: ageSec(x.t), src: x.src, msg: x.msg }));
-  out.logs = logs.map(x => ({ ageSec: ageSec(x.t), level: x.level, text: x.text }));
+  out.logs = logs.map(x => Object.assign({ ageSec: ageSec(x.t), level: x.level, text: x.text }, x.n > 1 ? { n: x.n, firstAgeSec: ageSec(x.first) } : {}));
   return out;
 }
 

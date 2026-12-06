@@ -1313,7 +1313,7 @@ function todayScan() {
       if (b.dropSid === sid && b.drops) {
         Object.keys(q).forEach(n => {
           const d = q[n], unit = typeof d.value === 'number' ? d.value / d.qty : null, more = d.qty - (b.drops[n] || 0);
-          if (more > 0 && unit !== null && (unit >= minDrop() || specialItem(d.id, n))) todayAdd(a, 'drop', { item: n, id: d.id || '', n: more, each: unit }, 'd:' + a.idx + ':' + sid + ':' + n + ':' + d.qty);          // lang-76: Eevee items are always kept, whatever the "valuable drop" price
+          if (more > 0 && ((unit !== null && unit >= minDrop()) || specialItem(d.id, n))) todayAdd(a, 'drop', { item: n, id: d.id || '', n: more, each: unit || 0 }, 'd:' + a.idx + ':' + sid + ':' + n + ':' + d.qty);          // lang-76: special items are always kept, whatever the "valuable drop" price; lang-77: also with no price at all (the reader sends value null for an item that sells for $0, like the Chave de Chefe: reported 2026-12-05, counted in the header but no row)
           if (more > 0 && (TODAY_DROPS[d.id] || TODAY_DROPS[n])) todayDropCount(a, sid, (TODAY_DROPS[d.id] ? d.id : n), more, d.qty);          // lang-75: the header counters (independent of the "valuable drop" rule); the item's id if the reader sends it, else its name. Pass `more` and `d.qty` (cumulative) so the dedup key is unique per drop message.
           if (more > 0) dropBumped = true;
         });

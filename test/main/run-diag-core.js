@@ -81,6 +81,8 @@ r = run(d => { d.main.logs = [{ ageSec: 5, level: 'log', text: 'tidy: could not 
 ok('tidy could not attach to a panel: FAIL', st(r, 'tidy').status === 'fail' && /could not attach to panel 3/.test(st(r, 'tidy').lines[0]));
 r = run(d => { d.main.logs = [{ ageSec: 5, level: 'log', text: 'tidy (panel 2): no close button found for the Hunt Analyzer' }]; });
 ok('tidy found no close button: WARN, and the line is shown', st(r, 'tidy').status === 'warn' && /no close button/.test(st(r, 'tidy').lines[0]));
+r = run(d => { d.main.logs = [{ ageSec: 60, level: 'warn', text: 'electron: Failed to load URL: https://www.facebook.com/tr/ with error: ERR_BLOCKED_BY_CSP', n: 31, firstAgeSec: 2220 }]; });
+ok('LOG: a folded line shows once, with its count and when it first came ("×31 (first 37 min ago)") (lang-77)', /\? electron: Failed to load URL: https:\/\/www\.facebook\.com\/tr\/ with error: ERR_BLOCKED_BY_CSP   \u00d731 \(first 37 min ago\)/.test(r.report), r.report.split('\n').filter(l => /facebook/.test(l)));
 r = run(d => { d.main.logs = []; });
 ok('nothing closed yet: "cannot tell", with what to do (Reload all)', st(r, 'tidy').status === 'unknown' && /Reload all/.test(st(r, 'tidy').todo));
 r = run(d => { d.main.settings.tidy.enabled = false; d.main.logs = []; });

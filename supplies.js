@@ -10,7 +10,7 @@
 // list for the report of the Diagnostics (info), so that a real ball that is missing from BALLS can be added.
 // POTIONS: the id is "potion" or ends with "-potion" (potion, super-potion, gift-potion, great-potion...).
 
-const BALLS = ['poke-ball', 'great-ball', 'ultra-ball', 'master-ball', 'luxury-ball', 'idle-ball'];
+const BALLS = ['poke-ball', 'great-ball', 'ultra-ball', 'master-ball', 'luxury-ball', 'idle-ball', 'christmas-ball'];          // lang-77: + the Bola de Natal (Christmas event: catch rate 3.5, capture value 350; a bound item)
 const POTION = /(^|-)potion$/;
 const BALLISH = /(^|-)ball$/;
 const MAX_KINDS = 16;                 // kinds listed per account (a bug cannot grow the list)

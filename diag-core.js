@@ -641,7 +641,7 @@
     P();
     const lg = logs.slice(-60);
     P('LOG (last ' + lg.length + ' lines of the app\u2019s own console)');
-    lg.forEach(l => P('  ' + ago(l.ageSec).padStart(8) + ' ' + (l.level === 'error' ? '! ' : l.level === 'warn' ? '? ' : '  ') + mask(l.text)));
+    lg.forEach(l => P('  ' + ago(l.ageSec).padStart(8) + ' ' + (l.level === 'error' ? '! ' : l.level === 'warn' ? '? ' : '  ') + mask(l.text) + (l.n > 1 ? '   \u00d7' + l.n + ' (first ' + ago(l.firstAgeSec) + ')' : '')));          // lang-77: a repeated line is shown once, with its count
     let report = out.join('\n');
     if (report.length > 60000) report = report.slice(0, 60000) + '\n... (cut)';
     return { checks: checks, manual: manual, report: report, summary: worst(checks.map(c => c.status)) };
