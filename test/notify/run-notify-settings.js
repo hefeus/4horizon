@@ -55,6 +55,23 @@ const read = () => JSON.parse(fs.readFileSync(FILE, 'utf8'));
   N.setConfig({ enabled: true, sound: false });
   SHOWN = []; N.test();
   ok('"play a sound" off: the notification is silent; on: it is not', SHOWN.length === 1 && SHOWN[0].silent === true && (N.setConfig({ sound: true }), SHOWN = [], N.test(), SHOWN[0].silent === false), SHOWN);
+  // lang-78: the shiny sound: the window plays sounds/shiny.mp3 for a shiny captured, and that notification is silent (no Windows sound on top)
+  const SENT = [], fakeWin = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send: (ch, x) => SENT.push(ch + ':' + x) } };
+  electronStub.BrowserWindow.getAllWindows = () => [fakeWin];
+  const shinyAt = (seq, acc) => { SHOWN = []; console.log = () => {}; N.handle(acc || 1, { name: 'trainer2', catchEvent: { name: 'Gengar', iv: 120, max: 192, quality: 2.2, rarity: 'Mítica', shiny: true }, catchSeq: seq }); console.log = quiet; return SHOWN.filter(x => /Shiny/.test(x.title)); };
+  ok('the shiny sound is on at first (shinySound: true) and can be turned off and on', N.getConfig().shinySound === true && N.setConfig({ shinySound: false }).shinySound === false && N.setConfig({ shinySound: true }).shinySound === true && N.setConfig({ shinySound: 'yes' }).shinySound === true);
+  N._resetShinySound(); let sh = shinyAt(901);
+  ok('a shiny captured: the window is asked for the shiny sound once, and the notification is silent', sh.length === 1 && sh[0].silent === true && JSON.stringify(SENT) === '["sound:shiny"]', [sh, SENT]);
+  sh = shinyAt(902, 2);
+  ok('...a second shiny within 3 s (another account): no second sound, still silent', sh.length === 1 && sh[0].silent === true && SENT.length === 1, [sh, SENT]);
+  N.setConfig({ shinySound: false }); N._resetShinySound(); SENT.length = 0; sh = shinyAt(903);
+  ok('shiny sound off: no sound asked, the notification has the Windows sound again', sh.length === 1 && sh[0].silent === false && SENT.length === 0, [sh, SENT]);
+  N.setConfig({ shinySound: true, sound: false }); N._resetShinySound(); sh = shinyAt(904);
+  ok('"Sound" off: no shiny sound either, and the notification is silent', sh.length === 1 && sh[0].silent === true && SENT.length === 0, [sh, SENT]);
+  N.setConfig({ sound: true, events: { shiny: false } }); N._resetShinySound(); sh = shinyAt(905);
+  ok('the shiny alert off: no notification, no sound', sh.length === 0 && SENT.length === 0, [sh, SENT]);
+  electronStub.BrowserWindow.getAllWindows = () => []; N.setConfig({ events: { shiny: true } }); N._resetShinySound(); sh = shinyAt(906);
+  ok('no window to play it: the notification keeps the Windows sound', sh.length === 1 && sh[0].silent === false, sh);
   // lang-76+: a Golden Ball that is active (unlimited balls): no "Running low on balls", even with 0 Golden Balls in the bag and balls being thrown
   const lowBalls = (acc, golden) => { SHOWN = []; console.log = () => {}; N.handle(acc, { name: 'trainer' + acc, autoBall: 'golden-ball', goldenBallUntil: golden, startedAt: 77, active: true, elapsedMs: 3600000, ballsUsed: 300, autoBalls: 0, potions: 999, healsUsed: 1 }); console.log = quiet; return SHOWN.filter(x => /Running low on balls/.test(x.title)).length; };
   ok('Golden Ball active (goldenBallUntil in the future): no "Running low on balls" while its stock is 0', lowBalls(5, Date.now() + 86400000) === 0);
@@ -103,9 +120,13 @@ const read = () => JSON.parse(fs.readFileSync(FILE, 'utf8'));
   N = fresh(); N.setConfig({ quietHours: { enabled: true, from: '23:00', to: '07:00' } });
   const catchAt = (h, shiny, seq) => { Date.now = () => at(h, 0).getTime(); SHOWN = []; console.log = () => {}; N.handle(1, { name: 'trainer2', catchEvent: { name: 'Horsea', iv: 190, max: 192, quality: 1.9, rarity: 'Lendária', shiny: shiny }, catchSeq: seq }); console.log = quiet; return SHOWN.length; };
   ok('at 02:00 a great catch is held back, at 12:00 it is shown', catchAt(2, false, 1) === 0 && catchAt(12, false, 2) === 1);
+  const QSENT = []; electronStub.BrowserWindow.getAllWindows = () => [{ isDestroyed: () => false, webContents: { isDestroyed: () => false, send: (ch, x) => QSENT.push(ch + ':' + x) } }];          // lang-78: the shiny sound follows quiet hours
   ok('at 02:00 a shiny is held back too (shinies are not an exception unless asked)', catchAt(2, true, 3) === 0);
+  ok('...and its shiny sound is not played either (quiet hours)', QSENT.length === 0, QSENT);
   N.setConfig({ quietHours: { allowShiny: true } });
   ok('with "shinies still notify": a shiny at 02:00 is shown, a great catch is still held back', catchAt(2, true, 4) === 1 && catchAt(2, false, 5) === 0);
+  ok('...and then the shiny sound plays with it', JSON.stringify(QSENT) === '["sound:shiny"]', QSENT);
+  electronStub.BrowserWindow.getAllWindows = () => [];
   Date.now = () => at(2, 0).getTime(); SHOWN = []; N.test();
   ok('"Send test notification" is shown even in quiet hours (you asked for it)', SHOWN.length === 1);
   SHOWN = []; N._show(0, 'startup', 'x', 'y', { always: true, noCooldown: true });

@@ -22,7 +22,8 @@ contextBridge.exposeInMainWorld('bridge', {
   economySet: (on) => ipcRenderer.invoke('economy:set', on),
   updateGet: () => ipcRenderer.invoke('update:get'),          // lang-58: this version, and whether a newer release is out
   updateOpen: () => ipcRenderer.invoke('update:open'),        // ...its page in the browser
-  onUpdate: (callback) => ipcRenderer.on('update:changed', () => callback()),          // lang-72: GitHub answered: read it again now
+  onUpdate: (callback) => ipcRenderer.on('update:changed', () => callback()),
+  onSound: (callback) => ipcRenderer.on('sound', (e, name) => callback(name === 'shiny' ? 'shiny' : '')),          // lang-78: the main process asks for the shiny sound          // lang-72: GitHub answered: read it again now
   cleanSet: (minis) => ipcRenderer.invoke('clean:set', minis),          // lang-73: which panels are mini screens now (their game's boxes are hidden there)
   navFavs: (n) => ipcRenderer.invoke('nav:favs', n),
   navFavGo: (n, item) => ipcRenderer.invoke('nav:favgo', n, item),

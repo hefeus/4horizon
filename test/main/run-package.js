@@ -28,6 +28,7 @@ const refsOf = f => {
   for (const m of t.matchAll(/(?:src|href)="([\w.-]+\.(?:js|css|html|png|ico))"/g)) out.push(m[1]);
   for (const m of t.matchAll(/['"]([\w.@-]+\.(?:png|ico|html|json))['"]/g)) out.push(m[1]);
   for (const m of t.matchAll(/path\.join\(__dirname, '([\w.@-]+\.(?:js|png|ico|html|json))'\)/g)) out.push(m[1]);
+  for (const m of t.matchAll(/['"]((?:sounds|item-icons)\/[\w.@-]+\.(?:mp3|png))['"]/g)) out.push(m[1]);          // lang-78: the shiny sound and the item icons (in their own folders)
   return out;
 };
 ['index.html', 'dashboard.html'].forEach(f => queue.push(f));
@@ -38,6 +39,7 @@ while (queue.length) {
   if (/\.(js|html)$/.test(f)) refsOf(f).forEach(r => { if (fs.existsSync(r) && !seen.has(r)) queue.push(r); });
 }
 const appFiles = Array.from(need).filter(f => fs.existsSync(f)).sort();
+ok('the shiny sound (sounds/shiny.mp3, lang-78) and the item icons are loaded by the pages and go into the installer', need.has('sounds/shiny.mp3') && included('sounds/shiny.mp3') && included('item-icons/boss-key.png'), [need.has('sounds/shiny.mp3'), included('sounds/shiny.mp3')]);
 const left = appFiles.filter(f => !included(f));
 ok('every file the app loads is in the installer (' + appFiles.length + ' files, from main.js, the two pages and what they load)', appFiles.length > 35 && left.length === 0, left);
 ok('...among them the modules of the latest steps, the data and the pictures', ['vault.js', 'lockdown.js', 'datadir.js', 'missions.js', 'economy.js', 'hunt-data.js', 'game-data.json', 'i18n-pt.js', 'theme.css', 'icon.ico', 'tray.png', 'brand.png', 'gem.png', 'logo.png', 'LICENSE'].every(f => need.has(f) && included(f)), ['vault.js', 'lockdown.js', 'datadir.js', 'missions.js', 'economy.js', 'hunt-data.js', 'game-data.json', 'i18n-pt.js', 'theme.css', 'icon.ico', 'tray.png', 'brand.png', 'gem.png', 'logo.png', 'LICENSE'].filter(f => !need.has(f) || !included(f)));

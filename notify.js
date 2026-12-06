@@ -18,6 +18,7 @@ const DEFAULTS = {
   enabled: true,
   startupNotice: true,
   sound: true,           // the Windows notification sound
+  shinySound: true,      // lang-78: the window plays sounds/shiny.mp3 for a shiny captured (instead of the Windows sound of that notification); it needs "sound" on too
   quietHours: { enabled: false, from: '23:00', to: '07:00', allowShiny: false },   // no alerts between these times (local time; the window may cross midnight)
   events: {
     shiny: true,          // a shiny was captured
@@ -119,6 +120,18 @@ const open = new Set();         // keeps a reference until it closes, otherwise 
 const lastSent = {};
 const num = n => i18n.int(n);                       // 1,384 in English, 1.384 in Portuguese
 
+// lang-78: the shiny sound is played by the app's window (it keeps running hidden in the tray); two shinies within 3 s play it once.
+// false when there is no window to play it: the notification then keeps the Windows sound.
+let lastShinySound = 0;
+function playShiny() {
+  try {
+    const w = BrowserWindow.getAllWindows().find(x => x && !x.isDestroyed() && x.webContents && !x.webContents.isDestroyed());
+    if (!w) return false;
+    const now = Date.now();
+    if (now - lastShinySound >= 3000) { lastShinySound = now; w.webContents.send('sound', 'shiny'); }
+    return true;
+  } catch (e) { return false; }
+}
 function show(account, kind, title, body, opts) {
   opts = opts || {};
   const c = cfg();
@@ -134,7 +147,8 @@ function show(account, kind, title, body, opts) {
   console.log('notification [' + kind + '] ' + title + ' | ' + body);
   try {
     if (!Notification.isSupported()) return false;
-    const n = new Notification({ title: title, body: body, silent: c.sound === false });
+    const own = kind === 'shiny' && c.sound !== false && c.shinySound !== false && playShiny();          // lang-78: our shiny sound plays instead of the Windows one
+    const n = new Notification({ title: title, body: body, silent: c.sound === false || own });
     open.add(n);
     n.on('close', () => open.delete(n));
     n.on('click', () => {
@@ -325,7 +339,7 @@ const NUMBERS = {                       // setting: [lowest, highest, decimals]
 };
 function publicConfig() {
   const c = cfg(), e = c.events || {};
-  const out = { enabled: !!c.enabled, startupNotice: c.startupNotice !== false, sound: c.sound !== false, events: {} };
+  const out = { enabled: !!c.enabled, startupNotice: c.startupNotice !== false, sound: c.sound !== false, shinySound: c.shinySound !== false, events: {} };
   EVENTS.forEach(k => { out.events[k] = e[k] !== false; });
   Object.keys(NUMBERS).forEach(key => { const g = key.split('.')[0], f = key.split('.')[1]; (out[g] = out[g] || {})[f] = c[g][f]; });
   out.goodCatch.mode = catchMode(c.goodCatch);
@@ -338,7 +352,7 @@ function publicConfig() {
 function cleanChange(p) {
   const out = [];
   if (!p || typeof p !== 'object') return out;
-  ['enabled', 'startupNotice', 'sound'].forEach(k => { if (typeof p[k] === 'boolean') out.push([[k], p[k]]); });
+  ['enabled', 'startupNotice', 'sound', 'shinySound'].forEach(k => { if (typeof p[k] === 'boolean') out.push([[k], p[k]]); });
   if (p.events && typeof p.events === 'object') EVENTS.forEach(k => { if (typeof p.events[k] === 'boolean') out.push([['events', k], p.events[k]]); });
   ['goodCatch', 'goodCatch2'].forEach(g => { if (p[g] && typeof p[g] === 'object' && (p[g].mode === 'and' || p[g].mode === 'or')) out.push([[g, 'mode'], p[g].mode]); });      // exactly 'and' or 'or'
   if (p.goodCatch2 && typeof p.goodCatch2 === 'object' && typeof p.goodCatch2.enabled === 'boolean') out.push([['goodCatch2', 'enabled'], p.goodCatch2.enabled]);
@@ -388,4 +402,4 @@ function event(account, kind, title, body, key) { return show(account, kind, tit
 function alert(kind, title, body) { return show(0, kind, title, body, { always: true, noCooldown: true, key: kind }); }
 function label(account) { return labelOf(account, S(account)); }
 
-module.exports = { event, label, alert, handle, isEnabled, setEnabled, test, openSettings, getConfig: publicConfig, setConfig, _clean: cleanChange, isQuietNow, isGoodCatch, _watch: watch, _state: st, _show: show };
+module.exports = { _resetShinySound: () => { lastShinySound = 0; }, event, label, alert, handle, isEnabled, setEnabled, test, openSettings, getConfig: publicConfig, setConfig, _clean: cleanChange, isQuietNow, isGoodCatch, _watch: watch, _state: st, _show: show };

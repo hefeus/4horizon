@@ -10,7 +10,7 @@ const STUB = `
   __bridgeObject.notifyGet = async () => JSON.parse(JSON.stringify(window.__n.cfg));
   __bridgeObject.notifySet = async p => {                      // what the main process does: checks the numbers and keeps them
     window.__n.calls.push(JSON.parse(JSON.stringify(p))); const c = window.__n.cfg;
-    ['enabled', 'sound', 'startupNotice'].forEach(k => { if (typeof p[k] === 'boolean') c[k] = p[k]; });
+    ['enabled', 'sound', 'startupNotice', 'shinySound'].forEach(k => { if (typeof p[k] === 'boolean') c[k] = p[k]; });
     if (p.events) Object.keys(p.events).forEach(k => { if (typeof p.events[k] === 'boolean') c.events[k] = p.events[k]; });
     if (p.goodCatch && (p.goodCatch.mode === 'and' || p.goodCatch.mode === 'or')) c.goodCatch.mode = p.goodCatch.mode;
     if (p.quietHours) { ['enabled', 'allowShiny'].forEach(k => { if (typeof p.quietHours[k] === 'boolean') c.quietHours[k] = p.quietHours[k]; }); ['from', 'to'].forEach(k => { if (typeof p.quietHours[k] === 'string' && /^([01]\\d|2[0-3]):[0-5]\\d$/.test(p.quietHours[k])) c.quietHours[k] = p.quietHours[k]; }); }
@@ -180,7 +180,7 @@ const setNum = async (p, id, v) => { await p.fill('#' + id, String(v)); await p.
     p = await open(b, { extraInit: STUB, w: size[0], h: size[1] });
     await p.click('#btnSettings'); await p.waitForTimeout(300);
     const L = await p.evaluate(() => { const dlg = document.querySelector('#settingsModal .dlg').getBoundingClientRect();
-      return { dlgL: dlg.left, dlgR: dlg.right, boxes: Array.from(document.querySelectorAll('#evChecks label')).map(l => { const r = l.getBoundingClientRect(); return { ev: l.querySelector('input').dataset.ev, x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), h: Math.round(r.height) }; }) }; });
+      return { dlgL: dlg.left, dlgR: dlg.right, boxes: Array.from(document.querySelectorAll('#evChecks > label')).map(l => { const r = l.getBoundingClientRect(); return { ev: l.querySelector('input').dataset.ev, x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), h: Math.round(r.height) }; }) }; });
     // lang-74: the simple alerts are one straight column in their own box; the four with numbers (great catch, valuable drop, supplies low, stopped) are the tick boxes of their own cards. lang-76+: the sixth alert is the Eevee drop (Pelo / Sangue de Eevee)
     const a = L.boxes[0];
     ok('at ' + size[0] + ' x ' + size[1] + ': the seven simple alerts are one straight column, one under the other', L.boxes.length === 7 && L.boxes.every(x => x.x === a.x) && L.boxes.every((x, i, arr) => i === 0 || x.y > arr[i - 1].y), L.boxes);
@@ -233,5 +233,24 @@ const setNum = async (p, id, v) => { await p.fill('#' + id, String(v)); await p.
 
   // a look at it in English at a normal size
   p = await open(b, { extraInit: STUB, w: 1500, h: 1000 }); await p.click('#btnSettings'); await p.waitForTimeout(250); await p.screenshot({ path: 'notif-en.png' }); await p.context().close();
+  // ---- lang-78: the shiny sound, a sub-option under "A shiny is captured", with a button to hear it
+  p = await open(b, { extraInit: STUB + "\nwindow.__n.cfg.shinySound = true; window.__plays = 0; Audio.prototype.play = function () { window.__plays++; window.__src = this.src; return Promise.resolve(); };", w: 1400, h: 900 });
+  await p.click('#btnSettings'); await p.waitForTimeout(300);
+  const ss = () => p.evaluate(() => { const r = document.getElementById('nShinySoundRow'), i = document.getElementById('nShinySound'), sh = document.querySelector('#evChecks [data-ev="shiny"]').closest('label'); return { shown: !r.classList.contains('hidden') && r.offsetParent !== null, label: r.querySelector('label').textContent.trim(), on: i.checked, dis: i.disabled, off: r.classList.contains('off'), below: r.getBoundingClientRect().top > sh.getBoundingClientRect().top && r.getBoundingClientRect().left > sh.getBoundingClientRect().left, play: !!document.getElementById('nShinyPlay') }; });
+  let s0 = await ss();
+  ok('"Play the shiny sound" sits just under "A shiny is captured", indented, ticked at first, with a ▶ button', s0.shown && s0.label === 'Play the shiny sound' && s0.on && !s0.dis && !s0.off && s0.below && s0.play, s0);
+  await p.click('#nShinyPlay'); await p.waitForTimeout(150);
+  const pl = await p.evaluate(() => ({ n: window.__plays, src: window.__src }));
+  ok('...▶ plays the shiny sound (sounds/shiny.mp3) at once', pl.n === 1 && /sounds\/shiny\.mp3$/.test(pl.src), pl);
+  await p.click('#nShinySound'); await p.waitForTimeout(250);
+  ok('...unticking it is sent and saved ({ shinySound: false })', JSON.stringify((await calls(p)).slice(-1)) === '[{"shinySound":false}]' && await p.evaluate(() => window.__n.cfg.shinySound === false), await calls(p));
+  await p.click('#nShinySound'); await p.click('#evChecks [data-ev="shiny"]'); await p.waitForTimeout(300); s0 = await ss();
+  ok('...with the shiny alert off it is dimmed and cannot be changed', s0.off && s0.dis, s0);
+  await p.click('#evChecks [data-ev="shiny"]'); await p.waitForTimeout(250); await p.click('#nSound'); await p.waitForTimeout(300); s0 = await ss();
+  ok('...with the Sound switch off it is dimmed too', s0.off && s0.dis, s0);
+  ok('...and nothing throws', p.errors.length === 0, p.errors); await p.context().close();
+  p = await open(b, { extraInit: STUB, w: 1400, h: 900 }); await p.click('#btnSettings'); await p.waitForTimeout(300);
+  ok('an older app (its settings have no shinySound): the row is not shown', await p.evaluate(() => document.getElementById('nShinySoundRow').classList.contains('hidden')));
+  await p.context().close();
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });

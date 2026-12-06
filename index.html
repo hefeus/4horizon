@@ -202,6 +202,12 @@
   #settingsModal .sub > .srow:first-child { margin-top: 0; }
   #settingsModal .subh { font-size: 11.5px; color: var(--dim); margin: 2px 0 8px; }
   #settingsModal #evChecks .ck { margin-top: 7px; }
+  /* lang-78: the shiny sound, a sub-option of "A shiny is captured" (dimmed while that alert or the Sound switch is off), with a button to hear it */
+  #settingsModal #evChecks .ck.sub { margin-top: 4px; margin-left: 22px; gap: 8px; }
+  #settingsModal #evChecks .ck.sub label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  #settingsModal #evChecks .ck.sub.off { opacity: .45; }
+  #settingsModal .playbtn { appearance: none; border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 50%; width: 22px; height: 22px; font-size: 9px; line-height: 1; padding: 0 0 0 2px; cursor: pointer; }
+  #settingsModal .playbtn:hover { border-color: var(--gold); color: var(--gold); }
   #settingsModal .rule { display: grid; grid-template-columns: 86px minmax(0, 1fr) 96px minmax(0, 1fr); gap: 8px; align-items: end; margin-top: 10px; }          /* (86 px: room for "Rule 2", its tick box and its "i") */
   #settingsModal .rule .rl { font-size: 11.5px; color: var(--dim); padding-bottom: 9px; white-space: nowrap; }
   #settingsModal .rule .rl.ck { font-size: 11.5px; padding-bottom: 8px; gap: 6px; }
@@ -465,6 +471,7 @@
             </div>
             <div class="sub" id="evChecks"><div class="subh">Simple alerts</div>
               <label class="ck"><input type="checkbox" data-ev="shiny"> A shiny is captured</label>
+              <div class="ck sub" id="nShinySoundRow"><label><input type="checkbox" id="nShinySound"> Play the shiny sound</label><button type="button" class="playbtn" id="nShinyPlay" title="Hear it" aria-label="Hear it">&#9654;</button></div>
               <label class="ck"><input type="checkbox" data-ev="huntUnlocked"> New hunt unlocks</label>
               <label class="ck"><input type="checkbox" data-ev="battlePass"> Battle pass mission done</label>
               <label class="ck"><input type="checkbox" data-ev="dailyQuest"> Daily mission done</label>
@@ -1138,7 +1145,11 @@
     // ---------- Settings: the notifications (the main process keeps them in notify-settings.json and checks every value; this only shows them and asks for changes) ----------
     const N_ = id => document.getElementById(id);
     const N_NUM = [['nIV', 'goodCatch', 'minIV'], ['nQuality', 'goodCatch', 'minQuality'], ['nIV2', 'goodCatch2', 'minIV'], ['nQuality2', 'goodCatch2', 'minQuality'], ['nDrop', 'rareDrop', 'minValue'], ['nRunway', 'suppliesLow', 'minRunwayHours'], ['nSample', 'suppliesLow', 'minSampleMinutes'], ['nNoKills', 'stopped', 'noKillsSeconds'], ['nSilent', 'stopped', 'silentSeconds']];
-    const N_FLAG = [['nEnabled', 'enabled'], ['nSound', 'sound'], ['nStartup', 'startupNotice']];
+    const N_FLAG = [['nEnabled', 'enabled'], ['nSound', 'sound'], ['nStartup', 'startupNotice'], ['nShinySound', 'shinySound']];          // lang-78: + the shiny sound
+    // lang-78: the shiny sound (sounds/shiny.mp3): the main process asks for it when a shiny notification shows; the button plays it at once
+    const shinyAudio = (() => { try { return new Audio('sounds/shiny.mp3'); } catch (e) { return null; } })();
+    function playShinySound() { if (!shinyAudio) return; try { shinyAudio.currentTime = 0; const p = shinyAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+    if (api.onSound) api.onSound(n => { if (n === 'shiny') playShinySound(); });
     const fillWords = () => { document.querySelectorAll('#nMode [data-word], #nMode2 [data-word]').forEach(e => { e.textContent = t(e.dataset.word); }); };      // AND / OR: E / OU in Portuguese
     const N_QUIET_FLAG = [['nQuiet', 'enabled'], ['nQShiny', 'allowShiny']], N_QUIET_TIME = [['nQFrom', 'from'], ['nQTo', 'to']];
     let nCfg = null, nSavedTimer = null;
@@ -1146,6 +1157,8 @@
       try { showSilent(!c.enabled); } catch (e) {}
       nCfg = c;
       N_FLAG.forEach(f => { N_(f[0]).checked = !!c[f[1]]; });
+      N_('nShinySoundRow').classList.toggle('hidden', c.shinySound === undefined);          // (an older main process does not know it)
+      const shOff = !c.sound || c.events.shiny === false; N_('nShinySoundRow').classList.toggle('off', shOff); N_('nShinySound').disabled = shOff;
       document.querySelectorAll('#notifBody [data-ev]').forEach(b => { b.checked = c.events[b.dataset.ev] !== false; });
       N_NUM.forEach(f => { if (c[f[1]]) N_(f[0]).value = c[f[1]][f[2]]; });
       document.querySelectorAll('#nMode input').forEach(r => { r.checked = r.value === (c.goodCatch.mode === 'and' ? 'and' : 'or'); });
@@ -1181,6 +1194,7 @@
       try { const c = await api.notifyGet(); if (c) fillNotif(c); } catch (e) {}
     }
     N_FLAG.forEach(f => { N_(f[0]).onchange = () => sendNotif({ [f[1]]: N_(f[0]).checked }); });
+    N_('nShinyPlay').onclick = () => playShinySound();
     document.querySelectorAll('#notifBody [data-ev]').forEach(b => { b.onchange = () => sendNotif({ events: { [b.dataset.ev]: b.checked } }); });
     document.querySelectorAll('#nMode input').forEach(r => { r.onchange = () => { if (r.checked) sendNotif({ goodCatch: { mode: r.value } }); }; });
     document.querySelectorAll('#nMode2 input').forEach(r => { r.onchange = () => { if (r.checked) sendNotif({ goodCatch2: { mode: r.value } }); }; });

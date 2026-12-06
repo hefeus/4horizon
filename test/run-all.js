@@ -30,6 +30,7 @@ function copyDir(from, to) {
 function workFolder(group) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), '4horizon-test-' + group + '-'));
   for (const e of fs.readdirSync(ROOT, { withFileTypes: true })) if (e.isFile() && !SKIP_ROOT.has(e.name)) fs.copyFileSync(path.join(ROOT, e.name), path.join(dir, e.name));
+  ['sounds', 'item-icons'].forEach(d => { if (fs.existsSync(path.join(ROOT, d))) copyDir(path.join(ROOT, d), path.join(dir, d)); });          // lang-78: the app's asset folders (the shiny sound, the item icons), as they ship
   copyDir(path.join(__dirname, group), dir);                                           // the suites and their stand-ins (these win over the app's own data)
   fs.copyFileSync(path.join(__dirname, 'pw.js'), path.join(dir, 'pw.js'));
   const tools = path.join(ROOT, 'tools');                                            // (lang-66: the build tools, for their own tests; never the game's module)
