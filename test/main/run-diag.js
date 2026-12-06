@@ -66,7 +66,7 @@ ok('a message with endless different fields stops at 120 names', c.fields.wide.l
 
 ok('errors are capped at 40 (70 were thrown), the newest kept, odd values (undefined, null, objects) do not break it', c.errors.length === 40 && /e69/.test(c.errors[c.errors.length - 4].msg) && c.errors.slice(-3).every(e => e.src === 'weird') && c.errors.length === 40, c.errors.length);
 ok('the log keeps the last 150 lines only', c.logs.length === 150 && c.logs[c.logs.length - 1].text === 'line 299', c.logs.length);
-// lang-77: the same line again (even between other lines) is folded into one, with its count (the game's blocked Facebook pixel filled the log, reported 2026-12-05)
+// lang-78: the same line again (even between other lines) is folded into one, with its count (the game's blocked Facebook pixel filled the log, reported 2026-12-05)
 for (let i = 0; i < 31; i++) { console.warn('electron: Failed to load URL: https://www.facebook.com/tr/ with error: ERR_BLOCKED_BY_CSP'); if (i % 5 === 0) console.log('tidy (panel ' + (1 + i % 4) + '): the chat is collapsed ' + i); }
 { const c2 = diag.collect(), fb = c2.logs.filter(l => /facebook/.test(l.text));
   ok('a line repeated 31 times between other lines is kept once, as the newest line of its kind, with "n: 31" and the age of the first', fb.length === 1 && fb[0].n === 31 && typeof fb[0].firstAgeSec === 'number' && c2.logs.filter(l => /the chat is collapsed/.test(l.text)).length === 7, [fb, c2.logs.slice(-9).map(l => l.text.slice(0, 40))]); }
@@ -133,7 +133,7 @@ ok('copy puts the text on the clipboard', H['diag:copy'](ours, 'hello report') =
 
   // ---- the build, and files that change after the app started
   const c6 = diag.collect();
-  ok('the build marker is in the report ("lang-77"), so what RUNS can be told from what is on the disk', c6.meta.build === 'lang-77' && diag.BUILD === 'lang-77', c6.meta);
+  ok('the build marker is in the report ("lang-78"), so what RUNS can be told from what is on the disk', c6.meta.build === 'lang-78' && diag.BUILD === 'lang-78', c6.meta);
   ok('right after the start nothing is stale', Array.isArray(c6.staleFiles) && c6.staleFiles.length === 0, c6.staleFiles);
   const tidyFile = path.join(__dirname, 'tidy.js'), tidyText = fs.readFileSync(tidyFile, 'utf8');
   fs.writeFileSync(tidyFile, tidyText + '\n// an update was copied over\n');
