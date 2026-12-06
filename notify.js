@@ -402,4 +402,4 @@ function event(account, kind, title, body, key) { return show(account, kind, tit
 function alert(kind, title, body) { return show(0, kind, title, body, { always: true, noCooldown: true, key: kind }); }
 function label(account) { return labelOf(account, S(account)); }
 
-module.exports = { _resetShinySound: () => { lastShinySound = 0; }, event, label, alert, handle, isEnabled, setEnabled, test, openSettings, getConfig: publicConfig, setConfig, _clean: cleanChange, isQuietNow, isGoodCatch, _watch: watch, _state: st, _show: show };
+module.exports = { event, label, alert, handle, isEnabled, setEnabled, test, openSettings, getConfig: publicConfig, setConfig, _clean: cleanChange, isQuietNow, isGoodCatch, _watch: watch, _state: st, _show: show, _resetShinySound: () => { lastShinySound = 0; } };
