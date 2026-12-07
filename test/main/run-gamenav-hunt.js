@@ -4,9 +4,10 @@ const Module = require('module');
 let pass = 0, fail = 0; const ok = (l, c, x) => { console.log((c ? '  PASS  ' : '  FAIL  ') + l + (c ? '' : '   ' + JSON.stringify(x))); c ? pass++ : fail++; };
 const MENU = ['Pokédex', 'Talentos', 'Breed', 'Hunts', 'Missões', 'Mochila', 'Trade', 'Amigos'];
 const HUNTS = [['grass-100', 'Cratera dos Torchic', 'Torchic', 100, 'Fogo', 0], ['psychic-100', 'Cripta dos Gengar', 'Gengar', 100, 'Fantasma', 1], ['fire-200', 'Prado Flamejante dos Quilava', 'Quilava', 200, 'Fogo', 1], ['psychic-200', 'Templo dos Unown', 'Unown', 200, 'Psíquico', 1], ['unown-250', 'Ruínas dos Unown', 'Unown', 250, 'Psíquico', 0], ['steel-300', 'Mina de Ferro dos Aron', 'Aron', 300, 'Aço', 1]];
-const page = cfg => { cfg = Object.assign({ menu: MENU, startOpen: false, preselect: null, current: null, tab: 'all', typeFilter: null, levelFilter: null, noSearch: false, brokenSelect: false, login: false, plainInput: false, weak: [], item: null }, cfg || {});
+const page = cfg => { cfg = Object.assign({ menu: MENU, startOpen: false, preselect: null, current: null, tab: 'all', typeFilter: null, levelFilter: null, noSearch: false, brokenSelect: false, login: false, plainInput: false, weak: [], item: null, nest: false, nestOpen: false }, cfg || {});
   return `<!doctype html><meta charset=utf-8><body style="margin:0;background:#111;color:#eee;font:13px sans-serif;width:1108px;height:893px;overflow:hidden">
 <div id="menu" style="position:fixed;top:6px;left:60px;display:flex;gap:6px">${cfg.menu.map(t => `<div class="mi" style="padding:8px;border:1px solid #555;cursor:pointer"><span class="lb">${t}</span></div>`).join('')}</div>
+<div id="nest" style="display:${cfg.nestOpen ? 'flex' : 'none'};position:fixed;top:64px;left:300px;gap:6px;padding:6px;border:1px solid #3c3">${['Hunts', 'Pesca', 'Safari', 'Chefes'].map(t => `<button class="ni"><img alt=""><span>${t}</span></button>`).join('')}</div>
 <div id="chat" style="position:fixed;left:6px;top:850px;width:300px"><button>Todos</button> Fulano: vai na Cratera dos Torchic</div>
 ${cfg.login ? '<input type="password" style="position:fixed;top:300px;left:300px">' : ''}
 <div id="hp" style="display:none;position:fixed;left:22px;top:117px;width:1068px;height:750px;background:#0b1020;border:2px solid #3c3">
@@ -43,7 +44,11 @@ function render() {
 }
 render();
 if (cfg.startOpen) document.getElementById('hp').style.display = 'block';
-document.getElementById('menu').addEventListener('click', e => { const it = e.target.closest('.mi'); if (it && it.querySelector('.lb').textContent === 'Hunts') { const hp = document.getElementById('hp'); const open = hp.style.display === 'none'; hp.style.display = open ? 'block' : 'none'; window.__log.push(open ? 'hunts-open' : 'hunts-close'); } });
+// lang-79: since 2026-12-07 the bar's Hunts opens a small menu (Hunts, Pesca, Safari, Chefes); a press anywhere else closes it
+const nest = document.getElementById('nest');
+nest.addEventListener('click', e => { const b = e.target.closest('.ni'); if (!b) return; if (b.textContent.trim() === 'Hunts') { document.getElementById('hp').style.display = 'block'; window.__log.push('hunts-open'); } else window.__log.push('nest:' + b.textContent.trim()); nest.style.display = 'none'; });
+document.addEventListener('pointerdown', e => { if (cfg.nest && nest.style.display !== 'none' && !nest.contains(e.target) && !document.getElementById('menu').contains(e.target)) nest.style.display = 'none'; });
+document.getElementById('menu').addEventListener('click', e => { const it = e.target.closest('.mi'); if (it && cfg.nest && it.querySelector('.lb').textContent === 'Hunts') { const o = nest.style.display === 'none'; nest.style.display = o ? 'flex' : 'none'; window.__log.push(o ? 'nest-open' : 'nest-close'); return; } if (it && it.querySelector('.lb').textContent === 'Hunts') { const hp = document.getElementById('hp'); const open = hp.style.display === 'none'; hp.style.display = open ? 'block' : 'none'; window.__log.push(open ? 'hunts-open' : 'hunts-close'); } });
 const q = document.getElementById('q'); if (q) q.addEventListener('input', () => { query = q.value; window.__log.push('search:' + q.value); render(); });
 document.getElementById('ftodos').addEventListener('click', () => { tf = null; window.__log.push('f:todos'); render(); });
 document.getElementById('faco').addEventListener('click', () => { tf = 'Aço'; window.__log.push('f:aco'); render(); });
@@ -158,5 +163,14 @@ const TORCHIC = { id: 'grass-100', name: 'Cratera dos Torchic' };
   ok('a game panel (not our window) gets nothing and nothing is pressed', (await handlers['nav:hunt']({ sender: { ours: false } }, 2, TORCHIC)) === null && (await log(z)).length === 0);
   const ans = await handlers['nav:hunt']({ sender: { ours: true } }, 2, TORCHIC);
   ok('our own window gets the answer and Caçar is pressed', ans && ans.ok === true && (await log(z)).includes('hunt:Cratera dos Torchic'), [ans, await log(z)]);
+  // ---- lang-79: the game's small Hunts menu (since 2026-12-07): the bar's Hunts opens it, its own Hunts opens the panel
+  p = await open(ctx, { nest: true }); put(1, p); r = await A.goHunt(1, TORCHIC);
+  ok('the bar\u2019s Hunts opens a small menu: its own Hunts is pressed next, then the search, the card and Caçar as before', r.ok === true && JSON.stringify((await log(p)).filter(x => /^(nest|hunts|hunt:)/.test(x))) === '["nest-open","hunts-open","hunt:Cratera dos Torchic"]', [r, await log(p)]);
+  p = await open(ctx, { nest: true, nestOpen: true }); put(1, p); r = await A.goHunt(1, TORCHIC);
+  ok('...the small menu already open: its Hunts is pressed at once (the bar\u2019s one would close the menu)', r.ok === true && JSON.stringify((await log(p)).filter(x => /^(nest|hunts|hunt:)/.test(x))) === '["hunts-open","hunt:Cratera dos Torchic"]', [r, await log(p)]);
+  p = await open(ctx, { nest: true }); put(1, p); r = await A.go('hunts', 1);
+  ok('the Hunts button of the panel header: the small menu, then its Hunts: the panel is open, nothing else pressed (not Pesca, Safari, Chefes)', r.ok === true && r.what === 'hunts' && JSON.stringify(await log(p)) === '["nest-open","hunts-open"]' && await p.evaluate(() => document.getElementById('hp').style.display) === 'block', [r, await log(p)]);
+  r = await A.go('hunts', 1);
+  ok('...pressed again with the panel open: nothing is pressed (the panel stays)', r.ok === true && JSON.stringify(await log(p)) === '["nest-open","hunts-open"]', [r, await log(p)]);
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });

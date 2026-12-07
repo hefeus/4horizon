@@ -15,6 +15,8 @@ species.json
 # the game's own code, used by tools/ to build the data files: never part of this repository
 game-data.mjs
 tools/game-data.mjs
+tools/boot.js
+boot-*.js
 
 # packages, backups and leftovers of the old install-by-patch way
 *.zip

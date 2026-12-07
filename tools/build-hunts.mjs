@@ -1,5 +1,6 @@
 import { writeFileSync } from 'fs';
 import { loadGame } from './game-exports.mjs';
+import { chartFor } from './type-chart.mjs';
 // (the game's data is found by its content, not by the short names of its exports: see game-exports.mjs)
 const g = await loadGame();
 const G = { B: g.cfg, I: g.items, H: g.hunts, j: g.species, am: g.moves, a: g.speciesById, s: g.regionOf, aa: g.drops, h: g.unlockOf };
@@ -28,6 +29,12 @@ function xpPerKill(h) {
 }
 
 const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+// lang-79 (the Leveling tool's Gold mode): the gold coins of one kill, by the hunt's region and level (loot.regionGold: the middle of its range; Kanto has none)
+function coinsOf(region, level) {
+  const bands = ((cfg.loot || {}).regionGold || {})[region] || [];
+  let band = null; for (const b of bands) if (level >= b.fromLevel && (!band || b.fromLevel > band.fromLevel)) band = b;
+  return band ? (band.min + band.max) / 2 : 0;
+}
 const out = [];
 
 for (const h of G.H) {
@@ -46,20 +53,40 @@ for (const h of G.H) {
     region: G.s(h.species[0]),
     species: h.species.map(id => G.a(id).name),
     ids: h.species,
-    xp: (x => (x === null ? null : round(x)))(xpPerKill(h)), loot: round(loot / n, 2), rare: round(rare / n, 6),
+    xp: (x => (x === null ? null : round(x)))(xpPerKill(h)), loot: round(loot / n, 2), rare: round(rare / n, 6), coins: round(coinsOf(G.s(h.species[0]), h.level), 1),
     sells: h.species.map(id => G.a(id).sellValue)
   });
 }
 
-// every species: types, base stats (hp, atk, def, spa, spd, spe) and what it learns at which level
+// every species: types, base stats (hp, atk, def, spa, spd, spe), what it learns at which level, and (lang-79) the level it has in the wild (its hunts)
 const species = {};
 for (const s of G.j) {
   species[s.id] = {
     n: s.name, t: s.types,
     b: [s.base.hp, s.base.atk, s.base.def, s.base.spa, s.base.spd, s.base.spe],
-    l: s.learnset.map(e => [e.move, e.level, e.cooldownMs])
+    l: s.learnset.map(e => [e.move, e.level, e.cooldownMs]),
+    h: s.huntLevel
   };
 }
+
+// lang-79, the Leveling tool's item filter: what each species of a hunt drops, [item (its place in dropItems), chance in 100,000, min, max], and the items
+// that drop ([id, name, kind]), toys left out; their pictures are item-icons/<id>.png (tools/fetch-item-icons.mjs)
+const dropItems = [], dropAt = {}, itemById = {};
+for (const it of G.I) itemById[it.id] = it;
+const huntSpecies = new Set(); for (const h of G.H) if (!h.fishing) h.species.forEach(id => huntSpecies.add(id));
+for (const id of huntSpecies) {
+  if (!species[id]) continue;
+  species[id].d = G.aa(id).filter(d => d.chance > 0 && (itemById[d.item] || {}).kind !== 'toy').map(d => {          // (toys left out: the owner does not want them in the list)
+    if (dropAt[d.item] === undefined) { const it = itemById[d.item] || {}; dropAt[d.item] = dropItems.length; dropItems.push([d.item, it.name || d.item, it.kind || '']); }
+    return [dropAt[d.item], d.chance, d.min, d.max];
+  });
+}
+
+// lang-79, the Leveling tool: the TMs ([id, move, type, P or S, power]: a taught TM hits with the TM's own power), the week of the tipos do dia, and the type chart
+if (!g.tms || !g.dailySchedule) throw new Error('game-data.mjs: could not find ' + (!g.tms ? 'the TMs (number, move, power, fragment)' : 'the tipos do dia (timeZone, schedule)') + ' (see tools/README.md)');
+const tms = g.tms.map(t => [t.id, t.move, t.type, t.category === 'SPECIAL' ? 'S' : 'P', t.power]);
+const tc = chartFor();
+console.log('type chart: ' + tc.source + (tc.diffs.length ? ', DIFFERENT from the standard one in ' + tc.diffs.length + ': ' + tc.diffs.slice(0, 8).join(', ') : ''));
 
 // every damaging move: [type, P(hysical) or S(pecial), power, name]
 const moves = {};
@@ -70,16 +97,18 @@ for (const m of G.am) {
 const wanted = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball'];
 const balls = G.I.filter(x => wanted.includes(x.id)).map(x => ({
   id: x.id, name: x.name, captureValue: x.captureValue,
-  price: x.buyPrice || 0, diamonds: x.id === 'luxury-ball'
+  price: x.buyPrice || 0, diamonds: x.id === 'luxury-ball', catchRate: x.catchRate || 1
 }));
 
 writeFileSync('hunt-data.js', 'window.HUNT_DATA = ' + JSON.stringify({
   qualityAvg: round(qualityAvg, 4), jackpotFrom: JACKPOT_FROM, balls: balls, hunts: out,
-  species: species, moves: moves,
-  cfg: { wild: cfg.wild, combat: cfg.combat, moves: cfg.moves }
+  species: species, moves: moves, tms: tms, dropItems: dropItems,
+  cfg: { wild: cfg.wild, combat: cfg.combat, moves: cfg.moves, capture: { baseCatchChance: (cfg.capture || {}).baseCatchChance },
+    tm: cfg.tm, killXpCurve: cfg.killXpCurve, vipXpBonus: cfg.vipXpBonus, dexMastery: cfg.dexMastery, dailyTypes: Object.assign({}, cfg.dailyTypes, g.dailySchedule), entryPenalty: cfg.entryPenalty,
+    typeChart: tc.chart }
 }) + ';');
 
-console.log('hunts: ' + out.length + ', species: ' + Object.keys(species).length + ', damaging moves: ' + Object.keys(moves).length);
+console.log('hunts: ' + out.length + ', species: ' + Object.keys(species).length + ', damaging moves: ' + Object.keys(moves).length + ', items that drop: ' + dropItems.length);
 console.log('Haunter at Lv 89 can use: ' + species[93].l.filter(e => e[1] <= 89 && moves[e[0]]).map(e => moves[e[0]][3]).join(', '));
 
 

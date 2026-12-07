@@ -536,6 +536,18 @@
       else sa.forEach(q => P('  ' + lab(q.n) + ': ' + (q.known ? 'from Perfil ' + ago(q.ageSec) + ', counted since: ' + (q.sinceBalls || 0) + ' balls at shinies, ' + (q.sinceCaught || 0) + ' shinies captured' : 'Perfil not opened yet on this account (open it once in the game)')));
       P();
     }
+    if (main && main.roster !== undefined) {          // lang-79: the Leveling tool: the Pokémon of each account, and the KINDS of the fields it reads (never their values)
+      const RO = Array.isArray(main.roster) ? main.roster : [], num = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : 0);
+      const kinds = o => (o === null || o === undefined) ? 'not sent' : (typeof o === 'object' ? '{' + Object.keys(o).slice(0, 16).map(k => String(k).slice(0, 24) + ': ' + kinds(o[k])).join(', ') + '}' : String(o).slice(0, 30));
+      P('LEVELING TOOL (every Pok\u00e9mon of each account from the game\u2019s messages, and the KINDS of the fields of a kill and of the Pok\u00e9dex it reads; counts and kinds only)');
+      if (!RO.length) P('  no account seen yet');
+      RO.slice(0, 4).forEach(x => {
+        P('  ' + lab(x.n) + ': ' + num(x.pokemon) + ' Pok\u00e9mon (' + num(x.team) + ' in the team; ' + num(x.withGrowth) + ' with IVs, ' + num(x.withQuality) + ' with quality, ' + num(x.withTms) + ' with TMs) \u00b7 active one ' + (x.active ? 'known' : 'NOT known') + ' \u00b7 roster ' + (typeof x.readyAgeSec === 'number' ? ago(x.readyAgeSec) : 'not received') + ' \u00b7 kills read ' + num(x.killsRead));
+        if (x.killShape) P('      kill: xp ' + kinds(x.killShape.xp) + ' \u00b7 xpBonus ' + kinds(x.killShape.xpBonus) + ' \u00b7 typeDay ' + kinds(x.killShape.typeDay) + ' \u00b7 speciesId ' + kinds(x.killShape.speciesId) + ' \u00b7 bestiary ' + kinds(x.killShape.bestiary));
+        if (x.dexShape) P('      Pok\u00e9dex: ' + num(x.dexShape.entries) + ' species \u00b7 one entry: ' + kinds(x.dexShape.entry));
+      });
+      P();
+    }
     if (main && main.streamer !== undefined) {          // lang-71: Streamer mode
       const St = main.streamer || {};
       P('STREAMER MODE (Settings: the game screens keep moving behind other windows, e-mails hidden, no economy mode): ' + (St.on ? 'ON' : 'off') + (St.needsRestart ? ' · RESTART NEEDED (the setting was changed: the background part changes when 4horizon starts again)' : '') + (St.atStart ? ' · running since the start (' + (St.switches || []).length + ' Chromium switches)' : ''));

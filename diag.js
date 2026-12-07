@@ -512,6 +512,7 @@ function collect() {
   try { out.shinyAll = require('./shinyall').info(); } catch (e) { out.shinyAll = undefined; }          // lang-71: the shinies of all time (Perfil): which accounts have them, how old, counted since
   try { out.streamer = require('./streamer').info(); } catch (e) { out.streamer = undefined; }          // lang-71: Streamer mode
   try { out.clean = require('./clean').info(); } catch (e) { out.clean = undefined; }          // lang-73: the clean mini screens (which panels are minis, and have their rules)
+  try { out.roster = require('./roster').info(); } catch (e) { out.roster = undefined; }          // lang-79: the Pokémon of each account for the Leveling tool (counts only), and the kinds of the kill's XP fields
   try { out.light = require('./light').info(); } catch (e) { out.light = undefined; }          // lang-70: Light mode, and whether each panel got reduced motion
   try { out.gpu = require('./gpu').info(); } catch (e) { out.gpu = undefined; }          // 1.0.7: the graphics cards (maker, name, driver), the one in use, acceleration on or off
   try { out.perf = require('./perf').info(); } catch (e) { out.perf = undefined; }        // 1.0.7: CPU and memory over the last 24 hours (now, average, highest, stretches of high CPU, warnings)
@@ -536,6 +537,7 @@ function init() {
   try { require('./settings').init(); } catch (e) { error('settings', e); }          // the language, and the answers to the window about it
   try { require('./streamer').init(); } catch (e) { error('streamer', e); }          // lang-71: Settings › Streamer mode (streamer:get / streamer:set), e-mails hidden in the game panels
   try { require('./clean').init(); } catch (e) { error('clean', e); }          // lang-73: the clean mini screens (clean:set)
+  try { require('./roster').init(); } catch (e) { error('roster', e); }          // lang-79: the Leveling tool asks for an account's Pokémon (roster:get)
   try { require('./light').init(); } catch (e) { error('light', e); }                  // lang-70: Settings › Light mode (light:get / light:set), reduced motion in the game panels
   try { require('./gpu').init(); } catch (e) { error('gpu', e); }                    // 1.0.7: Settings › Disable GPU acceleration (gpu:get / gpu:set), and the graphics cards for the report
   try { require('./external').init(); } catch (e) { error('external', e); }

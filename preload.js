@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('bridge', {
   streamerGet: () => ipcRenderer.invoke('streamer:get'),                  // lang-71: Settings › Streamer mode
   streamerSet: (on) => ipcRenderer.invoke('streamer:set', on),
   analyzerToggle: () => ipcRenderer.invoke('analyzer:toggle'),
+  rosterGet: (n, q) => ipcRenderer.invoke('roster:get', n, q),          // lang-79: the Leveling tool: one account's Pokémon, its active one, its latest kill's XP
   navGo: (what, n) => ipcRenderer.invoke('nav:go', what, n),
   navHunt: (n, hunt) => ipcRenderer.invoke('nav:hunt', n, hunt),
   economySet: (on) => ipcRenderer.invoke('economy:set', on),

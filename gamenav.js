@@ -1,5 +1,6 @@
 // gamenav.js: the four buttons of the top bar that work on the panel that is EXPANDED: Centro (back to the city), Market, Mochila (the backpack) and Hunts (the Hunts panel of the game).
 //
+// (lang-79: since 2026-12-07 the game's "Hunts" opens a small menu first, Hunts / Pesca / Safari / Chefes: its "Hunts" is pressed next.)
 // It does what you would do by hand, in the page of that panel: it presses the "Centro", "Mochila" or "Hunts" button of the game's menu (found by its words, only in the top part of the page,
 // so the same word in a chat or in a window title lower down is not taken for it). For the Market it does the two steps you do: "Centro" first (unless the "Ir ao Market"
 // button is already on screen), then it waits for the "Ir ao Market" button to appear and presses it. Nothing else is clicked and nothing of the game is played.
@@ -71,8 +72,29 @@ function navInPage(what, waitMs) {
     return false;
   }
 
+  // lang-79: since the game's update of 2026-12-07 "Hunts" in its bar opens a small menu (Hunts, Pesca, Safari, Chefes) instead of the panel: the menu's own "Hunts" is a
+  // second one, BELOW the bar (a little lower is still looked at: the menu hangs under a bar of two rows). Pressing the bar's one again would close the menu.
+  const lowLimit = Math.max(360, innerHeight * 0.6);
+  const huntsPanelOpen = () => Array.prototype.some.call(document.querySelectorAll('input'), i => visible(i) && /^(text|search|)$/.test(i.type || '') && /buscar|search|procurar|pesquisar/.test(plain((i.placeholder || '') + ' ' + (i.getAttribute('aria-label') || ''))));
+  const innerHunts = outer => { const o = clickableOf(outer); return findText(s => NAMES.hunts.indexOf(s) >= 0).filter(el => el.getBoundingClientRect().top < lowLimit && clickableOf(el) !== o && !o.contains(el) && !el.contains(o))
+    .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0] || null; };
+
   return (async () => {
-    if (what === 'center' || what === 'bag' || what === 'hunts') {
+    if (what === 'hunts') {
+      if (huntsPanelOpen()) return { ok: true, already: true };
+      const b = menuButton('hunts');
+      if (!b) return notFound();
+      let inner = innerHunts(b), via = 'menu';
+      if (!inner) {
+        press(clickableOf(b));                                                             // one press: the bar's button may open AND close
+        const got = await waitFor(() => (huntsPanelOpen() ? 'panel' : innerHunts(b)), Math.min(waitMs, 2500));
+        if (!got || got === 'panel') return { ok: true, via: 'bar' };                     // the panel opened (the game before 2026-12-07), or nothing came to look at
+        inner = got;
+      }
+      press(clickableOf(inner));
+      return { ok: true, via: via };
+    }
+    if (what === 'center' || what === 'bag') {
       const b = menuButton(what);
       if (!b) return notFound();
       press(clickableOf(b));                                                               // one press: the menu buttons of the game may open AND close
@@ -155,6 +177,10 @@ function huntInPage(arg, waitMs) {
   const BTN_START = ['cacar', 'start hunt', 'start hunting', 'go hunting'], BTN_HERE = ['cacando', 'hunting here'];
   const huntsButton = () => findNodes(s => s === 'hunts' || s === 'hunt').filter(x => x.el.getBoundingClientRect().top < topLimit)
     .sort((a, b) => { const ra = a.el.getBoundingClientRect(), rb = b.el.getBoundingClientRect(); return (ra.top - rb.top) || (ra.left - rb.left); })[0] || null;
+  // lang-79: the game's small menu under its "Hunts" (since 2026-12-07: Hunts, Pesca, Safari, Chefes): its own "Hunts", the one that is not the bar's
+  const lowLimit = Math.max(360, innerHeight * 0.6);
+  const innerHunts = outer => { const o = clickableOf(outer); const x = findNodes(s => s === 'hunts' || s === 'hunt').filter(n => n.el.getBoundingClientRect().top < lowLimit && clickableOf(n.el) !== o && !o.contains(n.el) && !n.el.contains(o))
+    .sort((a, b) => a.el.getBoundingClientRect().top - b.el.getBoundingClientRect().top)[0]; return x ? x.el : null; };
   // lang-63: only a Caçar / Caçando INSIDE the Hunts panel (the panel around its search box) is its button: a word like it elsewhere on the page
   // (the map, the chat, another window) made the search throw away the right card (Exeggcute)
   const huntButton = () => {
@@ -214,8 +240,14 @@ function huntInPage(arg, waitMs) {
       if (!huntButton() && !searchInput()) {
         const h = huntsButton();
         if (!h) return fail('hunts button not found');
-        press(clickableOf(h.el));
-        if (!(await waitFor(() => huntButton() || searchInput(), waitMs))) return fail('hunts panel did not open');
+        let inner = innerHunts(h.el);                                                        // (the game's small menu is open already: its own Hunts)
+        if (!inner) {
+          press(clickableOf(h.el));
+          const got = await waitFor(() => ((huntButton() || searchInput()) ? 'panel' : innerHunts(h.el)), waitMs);
+          if (!got) return fail('hunts panel did not open');
+          if (got !== 'panel') inner = got;
+        }
+        if (inner) { press(clickableOf(inner)); if (!(await waitFor(() => huntButton() || searchInput(), waitMs))) return fail('hunts panel did not open'); }
       }
       // 2) maybe the details already show that hunt
       let shown = detailsShow();

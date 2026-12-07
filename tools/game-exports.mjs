@@ -37,5 +37,10 @@ export async function loadGame(path = './game-data.mjs') {
     return starterHunts.length > 0 && starterHunts.every(h => M[k](h) === 1) && plain >= others.length * 0.9;
   }));
 
-  return { items, hunts, species, moves, cfg, speciesById: M[names.speciesById], regionOf: M[names.regionOf], drops: M[names.drops], unlockOf: M[names.unlockOf], names };
+  // lang-79 (the Leveling tool): the TMs (number, move, power, fragment) and the week of the "tipos do dia" ({ timeZone, schedule: 7 lists of types, Monday first }).
+  // Not needed by the other lists, so a module without them still builds them (null here; build-hunts.mjs then stops and says so).
+  names.tms = arrays(M, ['number', 'move', 'power', 'fragment'])[0] || null;
+  names.dailySchedule = Object.keys(M).find(k => M[k] && typeof M[k] === 'object' && !Array.isArray(M[k]) && typeof M[k].timeZone === 'string' && Array.isArray(M[k].schedule) && M[k].schedule.length === 7 && M[k].schedule.every(d => Array.isArray(d))) || null;
+  return { items, hunts, species, moves, cfg, speciesById: M[names.speciesById], regionOf: M[names.regionOf], drops: M[names.drops], unlockOf: M[names.unlockOf],
+    tms: names.tms ? M[names.tms] : null, dailySchedule: names.dailySchedule ? M[names.dailySchedule] : null, names };
 }

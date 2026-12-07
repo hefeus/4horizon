@@ -13,6 +13,7 @@ let supplies; try { supplies = require('./supplies'); } catch (e) { supplies = {
 let shinyballs; try { shinyballs = require('./shinyballs'); } catch (e) { shinyballs = { handle() {} }; }
 let shinyall; try { shinyall = require('./shinyall'); } catch (e) { shinyall = { profile() {}, add() {}, view() { return null; } }; }      // lang-71: the shinies since the account was created
 let missions; try { missions = require('./missions'); } catch (e) { missions = { handle() {} }; }
+let roster; try { roster = require('./roster'); } catch (e) { roster = { handle() {}, kill() {}, wantKill() { return false; } }; }      // lang-79: every Pokémon of the account, for the Leveling tool
 
 // ---------- Pokémon names: Pokédex number -> name ----------
 // The game sends only numbers (speciesId 50). We download the names once and keep them on disk.
@@ -369,7 +370,13 @@ function attachReader(wc, account, send) {
     if (typeof text !== 'string') return;
     const m = /^\{"type":"([a-z-]+)"/.exec(text);
     try { diag.frame(account, m ? m[1] : null, text.length); } catch (e) {}
-    try { combat.frame(account, m ? m[1] : null); if (m && (m[1] === 'hit' || m[1] === 'kill') && combat.sample(account, m[1])) diag.fields(account, m[1], JSON.parse(text)); } catch (e) {}
+    try {
+      combat.frame(account, m ? m[1] : null);
+      if (m && (m[1] === 'hit' || m[1] === 'kill')) {
+        const sampled = combat.sample(account, m[1]), wantKill = m[1] === 'kill' && roster.wantKill(account);          // lang-79: the Leveling tool reads one kill every few seconds (its XP and bonuses): one parse serves both
+        if (sampled || wantKill) { const o = JSON.parse(text); if (sampled) diag.fields(account, m[1], o); if (wantKill) { try { roster.kill(account, o); } catch (e) { diag.error('roster', e); } } }
+      }
+    } catch (e) {}
     if (m && m[1] === 'field') { noteHunt(text); return; }
     if (!m || !WANTED.has(m[1])) return;         // most messages stop here, before any parsing
     let msg;
@@ -378,6 +385,7 @@ function attachReader(wc, account, send) {
     const out = convert(m[1], msg);
     try { if (out && m[1] === 'hunt-session') combat.session(account, out.startedAt, out.partySize, out.partyKills); } catch (e) {}
     try { team.handle(account, m[1], msg, send, nameOf); } catch (e) { diag.error('team', e); }
+    try { roster.handle(account, m[1], msg); } catch (e) { diag.error('roster', e); }
     const sb0 = (() => { try { return shinyballs.summary ? shinyballs.summary(account) : null; } catch (e) { return null; } })();
     try { shinyballs.handle(account, m[1], msg, send); } catch (e) { diag.error('shinyballs', e); }
     // lang-71: the all-time shinies: the name of the character, a Perfil answer, and the shiny throws and captures counted just now

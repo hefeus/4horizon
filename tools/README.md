@@ -27,6 +27,20 @@ node tools/build-data.mjs
 node tools/build-hunts.mjs
 ```
 
+## The Leveling tool (lang-79)
+
+`hunt-data.js` also carries what the Leveling tool's model (`leveling.js`) needs: each species' hunt level (`h`), the TMs, and in `cfg` the
+TM cooldowns, `killXpCurve`, the VIP XP bonus, the tipos do dia (bonus, time zone and the week, Monday first), the entry penalty and the
+**type chart**. The type chart is in the game's code (`boot-*.js`), not in its data module, so the build uses the standard chart
+(`type-chart.mjs`) unless a copy of that file is saved as `tools/boot.js` (found the same way as above, searching for `NORMAL:{ROCK:`;
+never commit it either). With `tools/boot.js` the build reads the game's own chart and prints where it differs from the standard one.
+
+## Item pictures (lang-79)
+
+The Leveling tool's item filter shows a picture for each item that drops in a hunt: `item-icons/<item id>.png`. After the data changes,
+run `node tools/fetch-item-icons.mjs` (after `build-hunts.mjs`): it downloads the pictures that are missing, once, from the addresses in the
+game's own item data. A file that is already there is kept. The app itself never asks the game for a picture.
+
 ## XP per kill
 
 Since the game's update of 2026-11-03 the XP of a kill comes from `killXpCurve`: a fixed value for the hunts of Nv. 150 and up
