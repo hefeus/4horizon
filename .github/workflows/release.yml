@@ -1,4 +1,4 @@
-# Builds the Windows installer when a version tag is pushed (for example v1.0.0) and puts it in a DRAFT release on GitHub:
+# Builds the Windows installer and the Linux AppImage when a version tag is pushed (for example v1.0.0) and puts both in the same DRAFT release on GitHub:
 # check the draft (Releases page), write what changed, then press "Publish release".
 name: release
 on:
@@ -21,5 +21,22 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
       - name: Build the installer and put it in a draft release
         run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  linux:
+    needs: windows                     # the Windows job makes the draft first: two jobs at once could make two drafts for one tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install
+        run: npm install
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: Build the AppImage and put it in the same draft release
+        run: npx electron-builder --linux --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

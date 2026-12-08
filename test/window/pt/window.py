@@ -25,6 +25,9 @@ EXACT = {
   # lang-58: Accounts in Settings; the version and the Update button
   'The saved logins of the game panels, used by Log in all (the passwords are encrypted).': 'Os logins salvos dos painéis do jogo, usados por Entrar em todas (as senhas são criptografadas).',
   'Open accounts': 'Abrir contas',
+  # Linux: the way out without the tray icon
+  'Closes 4horizon completely: the game panels, the alerts and the history stop. Closing the window only hides it.': 'Fecha o 4horizon por completo: os painéis do jogo, os avisos e o histórico param. Fechar a janela só a esconde.',
+  'Quit 4horizon': 'Sair do 4horizon',
   'The version of 4horizon': 'A versão do 4horizon',
   'Update': 'Atualizar',
   'A newer version of 4horizon is out: opens its page, to download the new installer': 'Saiu uma versão nova do 4horizon: abre a página dela, para baixar o instalador novo',
@@ -137,7 +140,7 @@ EXACT = {
   'the Análise button was not found': 'o botão Análise não foi encontrado',
   'the page did not answer': 'a página não respondeu',
   'Start with the PC': 'Iniciar com o PC',
-  'Opens 4horizon by itself when you sign in to Windows, so that the alerts and the history keep going after a restart.': 'Abre o 4horizon sozinho quando você entra no Windows, para que os avisos e o histórico continuem depois de reiniciar.',
+  'Opens 4horizon by itself when you sign in to the computer, so that the alerts and the history keep going after a restart.': 'Abre o 4horizon sozinho quando você entra no computador, para que os avisos e o histórico continuem depois de reiniciar.',
 
   'Start hidden in the tray': 'Iniciar oculto na bandeja',
   'Starting with the PC works on Windows only.': 'Iniciar com o PC só funciona no Windows.',

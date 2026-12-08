@@ -16,6 +16,9 @@ const has = name => !!(safeStorage && typeof safeStorage[name] === 'function');
 const stats = { api: null, available: null, decrypted: 0, migrated: 0, failed: 0, lastError: '' };
 const api = () => (has('encryptStringAsync') && has('decryptStringAsync') ? 'async' : has('encryptString') && has('decryptString') ? 'sync' : 'none');
 const note = e => { stats.lastError = String(e && (e.code || e.message) || e).slice(0, 80); };
+// Linux without a secret store (GNOME Keyring, KWallet): Electron says "basic_text" and encrypts with a fixed password, so the password would be readable
+// by anyone with the file. That is no encryption: no password is saved then.
+const plainTextOnly = () => { try { return has('getSelectedStorageBackend') && safeStorage.getSelectedStorageBackend() === 'basic_text'; } catch (e) { return false; } };
 
 // can a password be saved now? (never without encryption)
 async function available() {
@@ -24,12 +27,14 @@ async function available() {
     if (has('isAsyncEncryptionAvailable')) ok = !!(await safeStorage.isAsyncEncryptionAvailable());
     else if (has('isEncryptionAvailable')) ok = !!safeStorage.isEncryptionAvailable();
   } catch (e) { note(e); ok = false; }
+  if (ok && plainTextOnly()) { ok = false; stats.lastError = 'no secret store (basic_text)'; }
   stats.api = api(); stats.available = ok && stats.api !== 'none';
   return stats.available;
 }
 
 // a password -> what is stored
 async function encrypt(plain) {
+  if (plainTextOnly()) throw new Error('no secret store (basic_text)');
   if (api() === 'async') return PREFIX + Buffer.from(await safeStorage.encryptStringAsync(String(plain))).toString('base64');
   if (api() === 'sync') return safeStorage.encryptString(String(plain)).toString('base64');
   throw new Error('encryption is not available');

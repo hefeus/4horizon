@@ -27,7 +27,7 @@ GitHub: https://github.com/venom1337idle/4horizon
 
 ## Instalar
 
-Você precisa do **Windows 10 ou 11** (64 bits). Outros sistemas não foram testados.
+Você precisa do **Windows 10 ou 11** (64 bits) ou de um **Linux** de 64 bits (x64).
 
 ### O jeito fácil: o instalador
 
@@ -37,6 +37,17 @@ Você precisa do **Windows 10 ou 11** (64 bits). Outros sistemas não foram test
 
 **Para atualizar**: quando sai uma versão nova, aparece o botão **Atualizar** no alto da janela, ao lado do número da versão; ele abre a página da versão nova. Baixe o instalador novo e abra: as suas configurações, o seu histórico e os seus logins salvos são mantidos.
 **Para desinstalar**: Configurações do Windows › Aplicativos › 4horizon. As suas configurações, o histórico e os logins salvos ficam em `%APPDATA%\4horizon`; apague essa pasta também se quiser que eles sumam.
+
+### Linux: o AppImage
+
+1. Baixe o **`4horizon-x.y.z.AppImage`** na [página de Releases](https://github.com/venom1337idle/4horizon/releases/latest).
+2. Dê permissão de execução (`chmod +x 4horizon-x.y.z.AppImage`, ou Propriedades › Permitir executar como programa) e abra o arquivo. Não precisa instalar nada.
+3. Se ele não abrir e falar de FUSE, instale o pacote `libfuse2` (no Ubuntu 24.04: `libfuse2t64`).
+
+**Logins salvos no Linux**: as senhas são criptografadas pelo chaveiro do sistema (GNOME Keyring ou KWallet). Sem um chaveiro, as senhas não são salvas.
+**Bandeja**: o GNOME só mostra o ícone da bandeja com a extensão *AppIndicator*. Sem ela, fechar a janela só a esconde: abra o 4horizon de novo para trazê-la de volta, ou use **Sair do 4horizon** nas Configurações.
+**Iniciar com o PC** grava `~/.config/autostart/4horizon.desktop`, que o GNOME, o KDE e o XFCE abrem no login.
+**Para atualizar**: o botão **Atualizar** baixa o AppImage novo; dê permissão de execução e abra-o. **Para desinstalar**: apague o arquivo `.AppImage`. Os seus dados ficam em `~/.config/4horizon`.
 
 ### Pelo código-fonte
 
@@ -85,7 +96,7 @@ Abra **Configurações › Diagnóstico**, veja a autoverificação, depois copi
 ## Para desenvolvedores
 
 - `npm test` roda todos os testes (cerca de 50 conjuntos): veja [test/README.md](test/README.md) (em inglês).
-- `npm run dist` cria o instalador do Windows na pasta `dist/` (no Windows). Enviar uma tag de versão (`git tag v1.0.0`, `git push --tags`) faz o GitHub criar o instalador e colocá-lo num rascunho de release.
+- `npm run dist` cria o instalador do Windows na pasta `dist/` (no Windows); `npm run dist:linux` cria o AppImage (no Linux). Enviar uma tag de versão (`git tag v1.0.0`, `git push --tags`) faz o GitHub criar os dois e colocá-los num rascunho de release.
 - Os textos: o inglês fica no código, o português em `test/window/pt/`: veja [test/README.md](test/README.md).
 - Os arquivos de dados do jogo (`hunt-data.js`, `game-data.json`) e como eles são feitos: veja [tools/README.md](tools/README.md).
 

@@ -1,8 +1,8 @@
 // run-startup.js: "start 4horizon with the PC" (settings.js asks Windows; nothing is saved by the app)
 const Module = require('module'), fs = require('fs'), path = require('path');
-const REG = new Map(); let HANDLERS = {}, PACKAGED = false, THROW = false; const APPON = {};
+const REG = new Map(); let HANDLERS = {}, PACKAGED = false, THROW = false, QUITS = 0; const APPON = {};
 const key = o => JSON.stringify([o.path, o.args || []]);
-const electronStub = { app: { on: (ev, fn) => { APPON[ev] = fn; }, get isPackaged() { return PACKAGED; }, getAppPath: () => '/home/x/4horizon', getLocale: () => 'en-US', whenReady: () => new Promise(() => {}), getPath: () => __dirname,
+const electronStub = { app: { on: (ev, fn) => { APPON[ev] = fn; }, get isPackaged() { return PACKAGED; }, getAppPath: () => '/home/x/4horizon', getLocale: () => 'en-US', whenReady: () => new Promise(() => {}), getPath: () => __dirname, quit: () => { QUITS++; },
     setLoginItemSettings: o => { if (THROW) throw new Error('registry says no'); if (o.openAtLogin) REG.set(key(o), true); else REG.delete(key(o)); },
     getLoginItemSettings: o => ({ openAtLogin: REG.has(key(o)) }) },
   BrowserWindow: { fromWebContents: wc => (wc && wc.ours ? {} : null) }, ipcMain: { handle: (ch, fn) => { HANDLERS[ch] = fn; } } };
@@ -18,8 +18,8 @@ function fresh(mainText) {
 }
 const entries = () => Array.from(REG.keys()).map(k => JSON.parse(k));
 (async () => {
-  platform('linux'); let S = fresh('const x = 1;');
-  ok('on a system that is neither Windows nor macOS: not supported, nothing is registered', S.startupState().supported === false && S.setStartup({ enabled: true }).saved === false && REG.size === 0);
+  platform('freebsd'); let S = fresh('const x = 1;');
+  ok('on a system that is neither Windows, macOS nor Linux: not supported, nothing is registered', S.startupState().supported === false && S.setStartup({ enabled: true }).saved === false && REG.size === 0);
 
   platform('win32'); S = fresh("const startHidden = process.argv.includes('--hidden');");
   let st = S.startupState();
@@ -56,10 +56,50 @@ const entries = () => Array.from(REG.keys()).map(k => JSON.parse(k));
   ok('when Windows refuses, saved is false and nothing throws', st.saved === false, st);
   THROW = false;
 
+  // ---- Linux: the same switch, kept in ~/.config/autostart/4horizon.desktop (XDG autostart) instead of a list of Windows
+  platform('linux');
+  const os = require('os'), XDG = fs.mkdtempSync(path.join(os.tmpdir(), '4h-xdg-')), DESK = path.join(XDG, 'autostart', '4horizon.desktop');
+  const oldXdg = process.env.XDG_CONFIG_HOME, oldImg = process.env.APPIMAGE; process.env.XDG_CONFIG_HOME = XDG; delete process.env.APPIMAGE;
+  const desk = () => (fs.existsSync(DESK) ? fs.readFileSync(DESK, 'utf8') : null);
+  const execList = () => { const l = (desk() || '').split('\n').find(x => x.startsWith('X-4horizon-Exec=')); return l ? JSON.parse(l.slice(16)) : null; };
+  S = fresh("'--hidden'");
+  st = S.startupState();
+  ok('Linux: supported, off at first, no file', st.supported && !st.enabled && !st.hidden && desk() === null, st);
+  st = S.setStartup({ enabled: true });
+  ok('switching it on writes the autostart file: electron with the project folder (npm start), as on Windows', st.enabled && !st.hidden && st.saved && JSON.stringify(execList()) === JSON.stringify([process.execPath, path.resolve('/home/x/4horizon')]) && /^\[Desktop Entry\]\nType=Application\nName=4horizon\nExec="/.test(desk()) && REG.size === 0, [st, desk()]);
+  st = S.setStartup({ hidden: true });
+  ok('"start hidden" puts --hidden at the end of the same file (one entry)', st.enabled && st.hidden && execList().slice(-1)[0] === '--hidden' && / "--hidden"\n/.test(desk()), [st, desk()]);
+  st = S.setStartup({ enabled: false });
+  ok('switching it off removes the file', !st.enabled && !st.hidden && desk() === null, st);
+  S.setStartup({ enabled: false });
+  ok('...and switching off again (no file) is fine', S.startupState().enabled === false);
+  process.env.APPIMAGE = '/home/x/Apps/4horizon-1.0.18.AppImage'; PACKAGED = true; st = S.setStartup({ enabled: true, hidden: true });
+  ok('the AppImage registers the .AppImage file itself (APPIMAGE), not the program inside its temporary folder', st.enabled && st.hidden && JSON.stringify(execList()) === JSON.stringify(['/home/x/Apps/4horizon-1.0.18.AppImage', '--hidden']), execList());
+  process.env.APPIMAGE = '/home/x/Apps/4horizon-1.0.19.AppImage';
+  ok('...an updated AppImage (another file): the old entry is not this copy’s, so it shows as off until the app starts', S.startupState().enabled === false);
+  const reload = () => { Object.keys(require.cache).filter(k => /settings\.js|i18n/.test(k)).forEach(k => delete require.cache[k]); const s = require('./settings'); s.init(); return s; };
+  S = reload();
+  st = S.startupState();
+  ok('...on the start of the packaged app the entry is written again with the new AppImage, "hidden" kept', st.enabled && st.hidden && JSON.stringify(execList()) === JSON.stringify(['/home/x/Apps/4horizon-1.0.19.AppImage', '--hidden']), [st, execList()]);
+  PACKAGED = false; process.env.APPIMAGE = ''; fs.writeFileSync(MAIN, "'--hidden'");
+  reload();
+  ok('...but a copy run from the project folder (npm start) never takes over the installed app’s entry', JSON.stringify(execList()) === JSON.stringify(['/home/x/Apps/4horizon-1.0.19.AppImage', '--hidden']), execList());
+  const A = require('./autostart-linux');
+  ok('Exec quotes each part as the Desktop Entry spec says: spaces kept, " ` $ \\ escaped, % doubled', A.quoteArg('/home/x/My Apps/4h.AppImage') === '"/home/x/My Apps/4h.AppImage"' && A.quoteArg('a"b$c`d') === '"a\\\\"b\\\\$c\\\\`d"' && A.quoteArg('50%') === '"50%%"' && A.quoteArg('a\\b') === '"a\\\\\\\\b"', [A.quoteArg('a"b$c`d'), A.quoteArg('a\\b')]);
+  ok('a path with a line break is refused (it could add lines to the file)', (() => { try { A.setLoginItemSettings({ openAtLogin: true, path: '/x\nExec=evil', args: [] }); return false; } catch (e) { return true; } })() && !/evil/.test(desk() || ''));
+  fs.rmSync(path.join(XDG, 'autostart'), { recursive: true, force: true }); fs.writeFileSync(path.join(XDG, 'autostart'), 'not a folder');
+  S = fresh("'--hidden'"); st = S.setStartup({ enabled: true });
+  ok('when the file cannot be written, saved is false and nothing throws', st.saved === false && st.enabled === false, st);
+  fs.rmSync(XDG, { recursive: true, force: true });
+  if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = oldXdg;
+  if (oldImg === undefined) delete process.env.APPIMAGE; else process.env.APPIMAGE = oldImg;
+  PACKAGED = false;
+  platform('win32');
   S = fresh("'--hidden'"); const own = { sender: { ours: true } }, other = { sender: { ours: false } };
   ok('the two handlers exist', typeof HANDLERS['startup:get'] === 'function' && typeof HANDLERS['startup:set'] === 'function');
   ok('a game panel gets nothing and changes nothing', (await HANDLERS['startup:get'](other)) === null && (await HANDLERS['startup:set'](other, { enabled: true })) === null && REG.size === 0);
   ok('our window reads and changes it', (await HANDLERS['startup:get'](own)).enabled === false && (await HANDLERS['startup:set'](own, { enabled: true })).enabled === true && REG.size === 1);
+  ok('Settings › Quit 4horizon: a game panel cannot quit the app, our window can', (await HANDLERS['app:quit'](other)) === null && QUITS === 0 && (await HANDLERS['app:quit'](own)) === true && QUITS === 1, QUITS);
   ok('the language handlers are still there next to them', typeof HANDLERS['lang:get'] === 'function' && typeof HANDLERS['lang:set'] === 'function');
 
   // ---- the language of a new user (lang-49): Portuguese, whatever the language of Windows; a saved choice is kept
@@ -82,7 +122,7 @@ const entries = () => Array.from(REG.keys()).map(k => JSON.parse(k));
   ok('...and shown again from the tray it comes back whole, not as a minimized button', w1.restored === 1);
   S.setStartup({ toTray: false }); w1.fire('minimize');
   ok('switched off: minimizing is minimizing again (not hidden)', w1.hidden === 1 && JSON.parse(fs.readFileSync(SF, 'utf8')).minimizeToTray === false);
-  platform('linux'); S = fresh('const x = 1;'); S._resetTray();
+  platform('freebsd'); S = fresh('const x = 1;'); S._resetTray();
   st = S.setStartup({ toTray: true });
   ok('it does not need "start with the PC" to be supported (other systems too)', st.toTray === true && st.saved === true && st.supported === false, st);
   S.setStartup({ toTray: 'yes' }); S._resetTray();
