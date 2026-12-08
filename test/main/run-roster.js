@@ -49,6 +49,16 @@ R.init();
 const h = electron._handlers['roster:get'];
 ok('roster:get answers the app\u2019s own window with that account', h && h({ sender: electron._WINDOW }, 2).pokemon.length === 6);
 ok('...nothing for a game panel, nor for an account that is not 1 to 4', h({ sender: { id: 'panel' } }, 2) === null && h({ sender: electron._WINDOW }, 7) === null && h({ sender: electron._WINDOW }, 'x') === null);
+// the coins a kill of the session against the game's range of its hunt (words only)
+R._setCoinRanges({ turtwig: [359, 407], 'bug-1': [0, 0] });
+const sess = (gold, kills, huntId) => ({ session: { huntId: huntId || 'turtwig', gold: gold, kills: kills } });
+R.handle(6, 'hunt-session', sess(10, 5)); ok('the coins check: not before 20 kills', R.info().find(x => x.n === 6).coins.state === 'not yet (fewer than 20 kills)');
+R.handle(6, 'hunt-session', sess(383 * 100, 100)); ok('...383 a kill on a 359-407 hunt: inside the game\u2019s range', R.info().find(x => x.n === 6).coins.state === 'inside the game\u2019s range' && R.info().find(x => x.n === 6).coins.hunt === 'turtwig');
+R.handle(6, 'hunt-session', sess(200 * 100, 100)); ok('...200 a kill: BELOW', /^BELOW/.test(R.info().find(x => x.n === 6).coins.state));
+R.handle(6, 'party', { party: { members: [{ name: 'a' }, { name: 'b' }] } }); R.handle(6, 'hunt-session', sess(383 * 100, 200));
+ok('...in a party of 2 the session\u2019s kills are the party\u2019s: 383 a kill of its own, inside', R.info().find(x => x.n === 6).coins.state === 'inside the game\u2019s range');
+R.handle(6, 'party-leave', {}); R.handle(6, 'hunt-session', sess(0, 100, 'bug-1')); ok('...Kanto: no coins, as the game data says', /^none/.test(R.info().find(x => x.n === 6).coins.state));
+R.handle(6, 'hunt-session', { session: { huntId: 'turtwig', kills: 100 } }); ok('...a session without coins says so', R.info().find(x => x.n === 6).coins.state === 'the session sends no coins' && !JSON.stringify(R.info()).includes('38300'));
 // through the reader
 console.log = (() => { const real = console.log; return function () { if (!/^Account \d/.test(String(arguments[0]))) real.apply(console, arguments); }; })();          // (the reader's own log lines)
 const W = require('./ws-reader');

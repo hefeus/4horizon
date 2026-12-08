@@ -545,6 +545,7 @@
         P('  ' + lab(x.n) + ': ' + num(x.pokemon) + ' Pok\u00e9mon (' + num(x.team) + ' in the team; ' + num(x.withGrowth) + ' with IVs, ' + num(x.withQuality) + ' with quality, ' + num(x.withTms) + ' with TMs) \u00b7 active one ' + (x.active ? 'known' : 'NOT known') + ' \u00b7 roster ' + (typeof x.readyAgeSec === 'number' ? ago(x.readyAgeSec) : 'not received') + ' \u00b7 kills read ' + num(x.killsRead));
         if (x.killShape) P('      kill: xp ' + kinds(x.killShape.xp) + ' \u00b7 xpBonus ' + kinds(x.killShape.xpBonus) + ' \u00b7 typeDay ' + kinds(x.killShape.typeDay) + ' \u00b7 speciesId ' + kinds(x.killShape.speciesId) + ' \u00b7 bestiary ' + kinds(x.killShape.bestiary));
         if (x.dexShape) P('      Pok\u00e9dex: ' + num(x.dexShape.entries) + ' species \u00b7 one entry: ' + kinds(x.dexShape.entry));
+        if (x.coins) P('      coins a kill of the hunt ' + String(x.coins.hunt).slice(0, 40) + ': ' + String(x.coins.state).slice(0, 60));          // (the Gold mode counts the middle of the game\u2019s range)
       });
       P();
     }

@@ -30,11 +30,13 @@ function xpPerKill(h) {
 
 const round = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 // lang-79 (the Leveling tool's Gold mode): the gold coins of one kill, by the hunt's region and level (loot.regionGold: the middle of its range; Kanto has none)
-function coinsOf(region, level) {
+function coinBand(region, level) {
   const bands = ((cfg.loot || {}).regionGold || {})[region] || [];
   let band = null; for (const b of bands) if (level >= b.fromLevel && (!band || b.fromLevel > band.fromLevel)) band = b;
-  return band ? (band.min + band.max) / 2 : 0;
+  return band;
 }
+const coinsOf = (region, level) => { const b = coinBand(region, level); return b ? (b.min + b.max) / 2 : 0; };
+const coinRange = (region, level) => { const b = coinBand(region, level); return b ? [b.min, b.max] : [0, 0]; };          // (the check of the Diagnostics: is a session's coins a kill inside it)
 const out = [];
 
 for (const h of G.H) {
@@ -53,7 +55,7 @@ for (const h of G.H) {
     region: G.s(h.species[0]),
     species: h.species.map(id => G.a(id).name),
     ids: h.species,
-    xp: (x => (x === null ? null : round(x)))(xpPerKill(h)), loot: round(loot / n, 2), rare: round(rare / n, 6), coins: round(coinsOf(G.s(h.species[0]), h.level), 1),
+    xp: (x => (x === null ? null : round(x)))(xpPerKill(h)), loot: round(loot / n, 2), rare: round(rare / n, 6), coins: round(coinsOf(G.s(h.species[0]), h.level), 1), coinR: coinRange(G.s(h.species[0]), h.level),
     sells: h.species.map(id => G.a(id).sellValue)
   });
 }

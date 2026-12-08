@@ -51,11 +51,14 @@
     // baseCatchChance x its catchRate; each ball that fails adds its value to the species' meter, and the catch is sure when the meter reaches the Pokémon's
     // price: balls a capture = (1 - (1 - p)^N) / p with N = price / ball value (rounded up). A Luxury Ball costs diamonds: $0 of gold.
     const baseCatch = (cfg.capture && cfg.capture.baseCatchChance) || 0.001, balls = {}; (D.balls || []).forEach(b => { balls[b.id] = b; });
-    function captureOf(h, ballId) {
+    // (lang-79: as the account plays: ballId null = auto-catch off, no captures and no balls; only = the species auto-catch is limited to, the others are not thrown at)
+    function captureOf(h, ballId, only) {
+      if (ballId === null) return { perKill: 0, gold: 0 };
       const b = balls[ballId] || balls['ultra-ball']; if (!b) return { perKill: 0, gold: 0 };
       const p = Math.min(1, baseCatch * (b.catchRate || 1)), cost = b.diamonds ? 0 : (b.price || 0);
       let per = 0, gold = 0;
       h.ids.forEach((id, i) => {
+        if (only && only.indexOf(id) < 0) return;
         const price = Array.isArray(h.sells) ? Number(h.sells[i]) || 0 : 0;
         if (price <= 0 || !(b.captureValue > 0)) { gold -= cost; return; }
         const n = Math.ceil(price / b.captureValue), ballsEach = (1 - Math.pow(1 - p, n)) / p;
@@ -179,12 +182,13 @@
     // item: an item id: EVERY hunt that drops it (not only those in reach; one out of reach gets 0 kills and 0 XP), with its chance a kill and items an hour (the tipo do dia's
     // +25% loot chance on the day's hunts; boosts left out); sort: 'item' ranks them by items an hour instead of XP an hour;
     // maxUnlock: the trainer level: a hunt that opens above it is left out (owner, 2026-12-07: the player cannot enter it; with an item too);
-    // goal: 'gold' ranks by gold an hour (goldH; capturesH with the ball 'ball', the Ultra Ball when none is said) instead of XP an hour;
+    // goal: 'gold' ranks by gold an hour (goldH; capturesH with the ball 'ball', the Ultra Ball when none is said, null: auto-catch off; catchOnly: the species
+    // ids auto-catch is limited to) instead of XP an hour;
     // speciesBonus: { speciesId: share } for the bonuses that count on one species only (Prey: +0.2 on it), added on the hunts of that species (a hunt of several species: in proportion) }
     function rank(p, opts) {
       opts = opts || {};
       const me = p && p.moves ? p : pokemon(p || {}); if (!me) return null;
-      const idx = opts.item !== undefined && opts.item !== null ? itemAt[opts.item] : undefined, byItem = idx !== undefined, gold = opts.goal === 'gold', ballId = opts.ball || 'ultra-ball';
+      const idx = opts.item !== undefined && opts.item !== null ? itemAt[opts.item] : undefined, byItem = idx !== undefined, gold = opts.goal === 'gold', ballId = opts.ball === null ? null : (opts.ball || 'ultra-ball'), catchOnly = Array.isArray(opts.catchOnly) && opts.catchOnly.length ? opts.catchOnly.map(Number) : null;
       const lo = byItem ? -Infinity : (opts.lo !== undefined ? opts.lo : me.L - WINDOW_BELOW), hi = byItem ? Infinity : (opts.hi !== undefined ? opts.hi : me.L + WINDOW_ABOVE);
       const dayTypes = Array.isArray(opts.daily) ? opts.daily : null, bonus = Number(opts.bonus) > 0 ? Number(opts.bonus) : 1, only = opts.speciesBonus && typeof opts.speciesBonus === 'object' ? opts.speciesBonus : {};
       const rows = [];
@@ -206,7 +210,7 @@
         rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isDaily, hpk: Math.round(hpk * 100) / 100, killsH: Math.round(killsH),
           xpKill: Math.round(xpKill), extra: extra, xph: killsH * xpKill * (bonus + extra) * (isDaily ? 1 + dailyBonus : 1), reach: true });
         if (drop) { const lb = isDaily ? 1 + dailyLoot : 1, r = rows[rows.length - 1]; r.itemChance = drop.chance * lb; r.itemPerKill = drop.per * lb; r.itemH = killsH * drop.per * lb; }
-        { const r = rows[rows.length - 1], cap = captureOf(h, ballId), goldKill = (h.coins || 0) + (h.loot || 0) * (isDaily ? 1 + dailyLoot : 1) + cap.gold;
+        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) + (h.loot || 0) * (isDaily ? 1 + dailyLoot : 1) + cap.gold;
           r.goldKill = goldKill; r.goldH = killsH * goldKill; r.capturesH = killsH * cap.perKill; }
       }
       const key = byItem && opts.sort === 'item' ? 'itemH' : (gold ? 'goldH' : 'xph');

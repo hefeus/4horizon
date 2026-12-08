@@ -31,7 +31,7 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   const b = await chromium.launch();
   let p = await open(b, { extraInit: STUB, huntFile: 'hunt-data.level.js' });
   await p.s(1, { name: 'trainer1' });
-  await p.s(2, { name: 'trainer2', vip: true, teamActiveId: 's', level: 650, huntId: 'hippopotas', killsH: 700, goldH: 412000 });
+  await p.s(2, { name: 'trainer2', vip: true, teamActiveId: 's', level: 650, huntId: 'hippopotas', killsH: 700, goldH: 412000, autoCatchOn: true, autoBall: 'great-ball', autoCatchNames: '' });
   await p.s(4, { name: 'trainer4', vip: false, teamActiveId: 'x', level: 900 });
   const bar = await p.evaluate(() => { const a = document.getElementById('btnAnalyzer'); return { next: a.nextElementSibling && a.nextElementSibling.id, title: document.getElementById('btnLevel').title }; });
   ok('the Leveling button is in the top bar right after Analyzer, and says what it is', bar.next === 'btnLevel' && bar.title === 'Leveling: the best hunts for a Pok\u00e9mon\'s XP', bar);
@@ -104,13 +104,22 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   let gv = await gl();
   ok('Best: XP at first, no ball picker', gv.xp && !gv.gold && gv.ball === null, gv);
   await click(p, '#lvGoalGold'); gv = await gl(); v = await look(p);
-  ok('Best: Gold: the ball picker shows (Ultra Ball at first; the 4 balls with their prices, the Luxury Ball for diamonds)', gv.gold && gv.ball === 'ultra-ball' && gv.balls.length === 4 && gv.balls.indexOf('Ultra Ball ($200)') >= 0 && gv.balls.indexOf('Luxury Ball (diamonds)') >= 0, gv);
+  ok('Best: Gold: the ball picker shows, on the account\u2019s own auto-catch ball (Great Ball); No captures and the 4 balls with their prices, the Luxury Ball for diamonds', gv.gold && gv.ball === 'great-ball' && gv.balls.length === 5 && gv.balls[0] === 'No captures (auto-catch off)' && gv.balls.indexOf('Ultra Ball ($200)') >= 0 && gv.balls.indexOf('Luxury Ball (diamonds)') >= 0, gv);
   ok('...the table: captures an hour, XP an hour, gold an hour, sorted by gold an hour', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|Captures / h|XP / h|Gold / h' && v.rows.filter(r => !r.sec && r.cells.length === 8).length > 3, v.heads);
-  const gw = await p.evaluate(() => { const M = LEVELING.make(HUNT_DATA), r = M.rank({ speciesId: 260, level: 677, quality: 3.28, growth: { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 } }, { daily: ['GROUND', 'FLYING'], bonus: 1.5, speciesBonus: { 449: 0.04 }, goal: 'gold', ball: 'ultra-ball', maxUnlock: 650 }); return r.other.map(h => h.name); });
+  const gw = await p.evaluate(() => { const M = LEVELING.make(HUNT_DATA), r = M.rank({ speciesId: 260, level: 677, quality: 3.28, growth: { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 } }, { daily: ['GROUND', 'FLYING'], bonus: 1.5, speciesBonus: { 449: 0.04 }, goal: 'gold', ball: 'great-ball', maxUnlock: 650 }); return r.other.map(h => h.name); });
   const oR = v.rows.slice(v.rows.findIndex(r => r.sec && r.cells[0] === 'Other hunts') + 1).map(r => r.cells[1]);
   ok('...in leveling.js\u2019 gold order', oR.length === gw.length && oR.every((c, i) => c.indexOf(gw[i]) === 0), [oR, gw]);
   await setIn(p, '#lvBall', 'luxury-ball', 'change'); gv = await gl(); v = await look(p);
-  ok('...another ball: kept (and the choice of Gold too)', gv.ball === 'luxury-ball' && await p.evaluate(() => localStorage.getItem('hg.lvBall') + ' ' + localStorage.getItem('hg.lvGoal')) === '"luxury-ball" "gold"', gv);
+  ok('...another ball picked: kept while the box is open on this account (the choice of Gold is kept for good)', gv.ball === 'luxury-ball' && await p.evaluate(() => localStorage.getItem('hg.lvGoal')) === '"gold"', gv);
+  await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl();
+  ok('...another account and back: the account\u2019s own ball again', gv.ball === 'great-ball', gv);
+  await p.s(2, { autoCatchOn: false }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); gv = await gl(); v = await look(p);
+  const capCol = v.heads.indexOf('Captures / h'), caps = v.rows.filter(r => !r.sec && r.cells.length === 8).map(r => r.cells[capCol]);
+  ok('auto-catch off on the account: "No captures", 0 captures an hour on every hunt', gv.ball === 'none' && caps.length > 3 && caps.every(c => c === '0.00'), [gv.ball, caps]);
+  await p.s(2, { autoCatchOn: true, autoCatchNames: 'Hippopotas, Nobody' }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);
+  const capRows = v.rows.filter(r => !r.sec && r.cells.length === 8 && r.cells[capCol] !== '0.00').map(r => r.cells[1]);
+  ok('auto-catch limited to some species (its names, "Hippopotas, Nobody"): captures only on that hunt; the picker says so', capRows.length === 1 && /Hippopotas/.test(capRows[0]) && /catches only: Hippopotas/.test(await p.evaluate(() => document.getElementById('lvBall').title)), [capRows, await p.evaluate(() => document.getElementById('lvBall').title)]);
+  await p.s(2, { autoCatchNames: '' });
   await setIn(p, '#lvBall', 'ultra-ball', 'change'); await click(p, '#lvGoalXp'); v = await look(p);
   ok('...back to XP: the normal columns', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h', v.heads);
   // the item filter
@@ -132,6 +141,17 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   ok('...Esc closes the item list first, the box stays open', iv.pop && !afterEsc.pop && v.open, [iv.pop, afterEsc.pop, v.open]);
   await click(p, '#lvItemClear'); iv = await it(); v = await look(p);
   ok('...the cross: every hunt again, the normal columns', iv.btn === 'Item' && !iv.clear && !iv.sort && v.heads.length === 6, [iv, v.heads]);
+  // a hunt more than 60 levels above the Pokémon (the item list can show them): marked risky
+  await setIn(p, '#lvLevel', '500', 'change'); await click(p, '#lvItemBtn'); await setIn(p, '#lvItemFind', 'terra', 'input');
+  await p.evaluate(() => document.querySelector('#lvItemList [data-item="earth-stone"]').click()); await wait(p); v = await look(p);
+  const risky = await p.evaluate(() => Array.from(document.querySelectorAll('#lvOut tbody tr')).filter(tr => tr.querySelector('.risk')).map(tr => tr.children[1].textContent));
+  ok('with an item, a hunt more than 60 levels above the Pokémon (Lv 500: the Nv. 600 one) is marked "risky" (it may faint there)', risky.length === 1 && /Hippopotas/.test(risky[0]) && /risky/.test(risky[0]), risky);
+  await click(p, '#lvItemClear'); await click(p, '#lvLevelBack');
+  // the box is drawn again every 10 s while open: here the account goes to another hunt
+  await p.s(2, { huntId: 'claydol' }); await p.waitForTimeout(10800); v = await look(p);
+  const nowRow2 = v.rows.find(r => r.now);
+  ok('open for a while: it is drawn again every 10 s (the account changed hunt: \u25b6 now moved to it)', nowRow2 && /Claydol/.test(nowRow2.cells[1]), nowRow2);
+  await p.s(2, { huntId: 'hippopotas' });
   await p.keyboard.press('Escape'); v = await look(p);
   ok('Esc closes it', !v.open && !v.btnOn && v.pressed === 'false', v);
   await click(p, '#btnLevel'); await wait(p, 400); v = await look(p);

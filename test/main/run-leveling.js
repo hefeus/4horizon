@@ -130,6 +130,11 @@ const eL = (1 - Math.pow(1 - 0.005, Math.ceil(5200 / 500))) / 0.005, eP = (1 - M
 ok('...another ball: its own chance and value; a Luxury Ball costs diamonds, so $0 of gold; a Poké Ball $50', near(gL.goldKill, 383 + hh.loot + 5200 / eL, 1e-6) && near(gP.goldKill, 383 + hh.loot + 5200 / eP - 50, 1e-6) && gL.capturesH > gh.capturesH, [gL.goldKill, gP.goldKill]);
 const g0 = M.rank(SW, { daily: null, bonus: 1, goal: 'gold' }).rows.find(r => r.id === 'staravia'), hs = D.hunts.find(h => h.id === 'staravia');
 ok('...a Kanto hunt has no coins (Nv. 1: loot only), and without a ball said it is the Ultra Ball', M.rank({ speciesId: 94, level: 40, quality: 1 }, { daily: null, bonus: 1, goal: 'gold', item: 'mushroom' }).rows[0].goldKill < D.hunts.find(h => h.id === 'bug-1').loot + 1 && D.hunts.find(h => h.id === 'bug-1').coins === 0 && g0 && hs.coins > 0, g0);
+// ---- the captures as the account plays (lang-79): auto-catch off, or limited to some species
+const off = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', ball: null }).rows.find(r => r.id === 'hippopotas'), on = M.rank(SW, { daily: null, bonus: 1, goal: 'gold' }).rows.find(r => r.id === 'hippopotas');
+ok('auto-catch off: no captures and no balls: gold a kill = coins + loot', off.capturesH === 0 && near(off.goldKill, 383 + hh.loot, 1e-9) && on.capturesH > 0, [off.goldKill, off.capturesH]);
+const onlyH = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', catchOnly: [449] }), onlyX = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', catchOnly: [999] });
+ok('...limited to some species: only those are caught (and thrown at); the others as with auto-catch off', near(onlyH.rows.find(r => r.id === 'hippopotas').goldKill, on.goldKill, 1e-9) && onlyX.rows.find(r => r.id === 'hippopotas').capturesH === 0 && near(onlyX.rows.find(r => r.id === 'hippopotas').goldKill, off.goldKill, 1e-9));
 const t0 = Date.now(); for (let i = 0; i < 20; i++) M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1.5 });
 ok('fast: 20 rankings in under 2 s', Date.now() - t0 < 2000, Date.now() - t0);
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

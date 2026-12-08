@@ -15,7 +15,7 @@ const KILL_EVERY_MS = 5000;          // a kill message is read at most this ofte
 const MAX_POKEMON = 40000;           // per account (an account with thousands of captures: every one is kept; the team and the active one are never left out)
 const SHOWN = 300;                   // the Pokémon outside the team that the window gets at a time: the highest levels first (a search finds the others)
 const accounts = {};
-const state = a => accounts[a] || (accounts[a] = { mons: {}, activeId: null, readyAt: 0, kill: null, killAt: 0, killShape: null, kills: 0, dexShape: null, dex: {}, bestiary: {} });
+const state = a => accounts[a] || (accounts[a] = { mons: {}, activeId: null, readyAt: 0, kill: null, killAt: 0, killShape: null, kills: 0, dexShape: null, dex: {}, bestiary: {}, session: null, party: 1 });
 
 // every record that looks like a Pokémon (an id, a speciesId and a teamSlot field) anywhere inside a message
 function findPokemon(root) {
@@ -56,6 +56,9 @@ function take(m, p) {
 function handle(account, type, msg) {
   if (!msg || typeof msg !== 'object') return;
   const st = state(account);
+  // lang-79: the session of the hunt (its coins and kills: the Diagnostics check of the coins a kill) and the size of the party (the session's kills are the party's)
+  if (type === 'hunt-session') { const s = msg.session || {}; st.session = { huntId: typeof s.huntId === 'string' ? s.huntId.slice(0, 60) : null, gold: num(s.gold), kills: num(s.kills), party: st.party }; return; }
+  if (type === 'party' || type === 'party-leave') { const p = type === 'party' ? msg.party : null, mem = p && Array.isArray(p.members) ? p.members.filter(m => m && m.withParty !== false) : []; st.party = Math.max(1, mem.length); return; }
   if (type === 'character') { const c = msg.character; if (c && c.activePokemonId != null) st.activeId = String(c.activePokemonId); return; }
   if (type === 'ready') {
     const all = findPokemon(msg);
@@ -131,8 +134,25 @@ function info() {
   return Object.keys(accounts).map(n => { const st = accounts[n], list = Object.keys(st.mons).map(k => st.mons[k]);
     return { n: Number(n), pokemon: list.length, team: list.filter(m => m.slot !== null && m.slot !== undefined).length, withGrowth: list.filter(m => m.growth).length, withQuality: list.filter(m => m.quality !== undefined).length,
       withTms: list.filter(m => m.tms && m.tms.length).length, active: !!(st.activeId && st.mons[st.activeId]), readyAgeSec: st.readyAt ? Math.round((Date.now() - st.readyAt) / 1000) : null,
-      killsRead: st.kills, killShape: st.killShape, dexShape: st.dexShape };
+      killsRead: st.kills, killShape: st.killShape, dexShape: st.dexShape, coins: coinsCheck(st.session) };
   });
+}
+
+// lang-79: are the coins a kill of the current hunt (the session's coins / its own kills) inside the game's range for that hunt (hunt-data.js coinR)? Words only, no amounts.
+let coinRanges = null;
+function coinRangeOf(huntId) {
+  if (coinRanges === null) { coinRanges = {}; try { const t = require('fs').readFileSync(require('path').join(__dirname, 'hunt-data.js'), 'utf8').replace(/^\s*window\.HUNT_DATA\s*=\s*/, '').replace(/;\s*$/, ''); (JSON.parse(t).hunts || []).forEach(h => { if (Array.isArray(h.coinR)) coinRanges[h.id] = h.coinR; }); } catch (e) {} }
+  return coinRanges[huntId] || null;
+}
+function coinsCheck(s) {
+  if (!s || !s.huntId) return null;
+  const r = coinRangeOf(s.huntId), own = s.kills !== undefined ? s.kills / (s.party || 1) : undefined;
+  if (!r) return { hunt: s.huntId, state: 'hunt not in the data' };
+  if (s.gold === undefined) return { hunt: s.huntId, state: 'the session sends no coins' };
+  if (!(own >= 20)) return { hunt: s.huntId, state: 'not yet (fewer than 20 kills)' };
+  const per = s.gold / own;
+  if (r[1] === 0) return { hunt: s.huntId, state: per === 0 ? 'none, as the game data says (no coins in this region)' : 'coins, but the game data says none here' };
+  return { hunt: s.huntId, state: per < r[0] * 0.95 ? 'BELOW the game\u2019s range' : per > r[1] * 1.05 ? 'ABOVE the game\u2019s range' : 'inside the game\u2019s range' };
 }
 
 let started = false;
@@ -144,4 +164,4 @@ function init() {
   electron.ipcMain.handle('roster:get', (e, n, q) => { n = Number(n); return (ours(e) && Number.isInteger(n) && n >= 1 && n <= 4) ? get(n, q && typeof q === 'object' ? q : null) : null; });
 }
 
-module.exports = { init, handle, kill, wantKill, get, info, findPokemon, KILL_EVERY_MS, SHOWN, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); } };
+module.exports = { init, handle, kill, wantKill, get, info, findPokemon, coinsCheck, KILL_EVERY_MS, SHOWN, _setCoinRanges: m => { coinRanges = m; }, _state: accounts, _reset: () => { Object.keys(accounts).forEach(k => delete accounts[k]); } };
