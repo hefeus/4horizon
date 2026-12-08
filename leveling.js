@@ -183,12 +183,12 @@
     // +25% loot chance on the day's hunts; boosts left out); sort: 'item' ranks them by items an hour instead of XP an hour;
     // maxUnlock: the trainer level: a hunt that opens above it is left out (owner, 2026-12-07: the player cannot enter it; with an item too);
     // goal: 'gold' ranks by gold an hour (goldH; capturesH with the ball 'ball', the Ultra Ball when none is said, null: auto-catch off; catchOnly: the species
-    // ids auto-catch is limited to) instead of XP an hour;
+    // ids auto-catch is limited to; coinBonus: the share added to the coins, the Golden Amulet 0.2 alone) instead of XP an hour;
     // speciesBonus: { speciesId: share } for the bonuses that count on one species only (Prey: +0.2 on it), added on the hunts of that species (a hunt of several species: in proportion) }
     function rank(p, opts) {
       opts = opts || {};
       const me = p && p.moves ? p : pokemon(p || {}); if (!me) return null;
-      const idx = opts.item !== undefined && opts.item !== null ? itemAt[opts.item] : undefined, byItem = idx !== undefined, gold = opts.goal === 'gold', ballId = opts.ball === null ? null : (opts.ball || 'ultra-ball'), catchOnly = Array.isArray(opts.catchOnly) && opts.catchOnly.length ? opts.catchOnly.map(Number) : null;
+      const idx = opts.item !== undefined && opts.item !== null ? itemAt[opts.item] : undefined, byItem = idx !== undefined, gold = opts.goal === 'gold', ballId = opts.ball === null ? null : (opts.ball || 'ultra-ball'), catchOnly = Array.isArray(opts.catchOnly) && opts.catchOnly.length ? opts.catchOnly.map(Number) : null, coinBonus = Number(opts.coinBonus) > 0 ? Number(opts.coinBonus) : 0;
       const lo = byItem ? -Infinity : (opts.lo !== undefined ? opts.lo : me.L - WINDOW_BELOW), hi = byItem ? Infinity : (opts.hi !== undefined ? opts.hi : me.L + WINDOW_ABOVE);
       const dayTypes = Array.isArray(opts.daily) ? opts.daily : null, bonus = Number(opts.bonus) > 0 ? Number(opts.bonus) : 1, only = opts.speciesBonus && typeof opts.speciesBonus === 'object' ? opts.speciesBonus : {};
       const rows = [];
@@ -210,7 +210,7 @@
         rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isDaily, hpk: Math.round(hpk * 100) / 100, killsH: Math.round(killsH),
           xpKill: Math.round(xpKill), extra: extra, xph: killsH * xpKill * (bonus + extra) * (isDaily ? 1 + dailyBonus : 1), reach: true });
         if (drop) { const lb = isDaily ? 1 + dailyLoot : 1, r = rows[rows.length - 1]; r.itemChance = drop.chance * lb; r.itemPerKill = drop.per * lb; r.itemH = killsH * drop.per * lb; }
-        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) + (h.loot || 0) * (isDaily ? 1 + dailyLoot : 1) + cap.gold;
+        { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) * (1 + coinBonus) + (h.loot || 0) * (isDaily ? 1 + dailyLoot : 1) + cap.gold;
           r.goldKill = goldKill; r.goldH = killsH * goldKill; r.capturesH = killsH * cap.perKill; }
       }
       const key = byItem && opts.sort === 'item' ? 'itemH' : (gold ? 'goldH' : 'xph');

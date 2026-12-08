@@ -106,7 +106,7 @@ writeFileSync('hunt-data.js', 'window.HUNT_DATA = ' + JSON.stringify({
   qualityAvg: round(qualityAvg, 4), jackpotFrom: JACKPOT_FROM, balls: balls, hunts: out,
   species: species, moves: moves, tms: tms, dropItems: dropItems,
   cfg: { wild: cfg.wild, combat: cfg.combat, moves: cfg.moves, capture: { baseCatchChance: (cfg.capture || {}).baseCatchChance },
-    tm: cfg.tm, killXpCurve: cfg.killXpCurve, vipXpBonus: cfg.vipXpBonus, dexMastery: cfg.dexMastery, dailyTypes: Object.assign({}, cfg.dailyTypes, g.dailySchedule), entryPenalty: cfg.entryPenalty,
+    tm: cfg.tm, killXpCurve: cfg.killXpCurve, vipXpBonus: cfg.vipXpBonus, dexMastery: cfg.dexMastery, goldenAmulet: cfg.goldenAmulet, dailyTypes: Object.assign({}, cfg.dailyTypes, g.dailySchedule), entryPenalty: cfg.entryPenalty,
     typeChart: tc.chart }
 }) + ';');
 

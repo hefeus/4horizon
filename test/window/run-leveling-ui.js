@@ -21,7 +21,7 @@ const look = p => p.evaluate(() => {
   return { open: !box.classList.contains('hidden'), btnOn: document.getElementById('btnLevel').classList.contains('on'), pressed: document.getElementById('btnLevel').getAttribute('aria-pressed'),
     acc: Array.from(box.querySelectorAll('#lvAcc button')).map(b => (b.classList.contains('on') ? '*' : '') + b.dataset.n).join(','), mon: q('#lvMon').value,
     groups: Array.from(box.querySelectorAll('#lvMon optgroup')).map(g => g.label + ':' + Array.from(g.children).map(o => o.value).join('')), optText: Array.from(box.querySelectorAll('#lvMon option:not([disabled])')).map(o => o.textContent), hint: Array.from(box.querySelectorAll('#lvMon option[disabled]')).map(o => o.textContent).join('|'),
-    level: q('#lvLevel').value, back: q('#lvLevelBack').disabled, vipSwitch: !!q('#lvVip'), dailySwitch: !!q('#lvDaily'), day: txt(q('#lvDay')), bonus: txt(q('#lvBonus')), now: q('#lvNow') ? 'there' : '', foot: q('.lvfoot') ? 'there' : '', subTip: q('.lvsub').title,
+    level: q('#lvLevel').value, back: q('#lvLevelBack').disabled, vipSwitch: !!q('#lvVip'), dailySwitch: !!q('#lvDaily'), day: txt(q('#lvDay .dl')) + ':' + Array.from(box.querySelectorAll('#lvDay img.tyi')).map(i => i.title + '=' + i.getAttribute('src')).join(',') + ':' + txt(q('#lvDay .lvdim')), secIcons: Array.from(box.querySelectorAll('#lvOut tr.sec img.tyi')).map(i => i.title).join(','), bonus: txt(q('#lvBonus')), now: q('#lvNow') ? 'there' : '', foot: q('.lvfoot') ? 'there' : '', subTip: q('.lvsub').title,
     out: txt(q('#lvOut')), rows: rows, heads: Array.from(box.querySelectorAll('#lvOut th')).map(txt), locks: Array.from(box.querySelectorAll('#lvOut .lock')).map(e => e.textContent), levels: Array.from(box.querySelectorAll('#lvOut tbody tr:not(.sec)')).map(tr => Number((tr.children[2] || {}).textContent)) };
 });
 const click = (p, sel) => p.evaluate(s => document.querySelector(s).click(), sel).then(() => wait(p));
@@ -44,19 +44,29 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   ok('...after the 300 the main process sends, a line says how many more there are and how to find them', v.hint === '1,000 more: type a name in the search box to find them', v.hint);
   const card = await p.evaluate(() => { const c = document.getElementById('lvCard'), q = s => c.querySelector(s), tx = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
     const M = LEVELING.make(HUNT_DATA), st = M.statsOf(260, 677, 3.28, { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 }, false);
-    return { shown: !c.classList.contains('hidden'), before: c.nextElementSibling && c.nextElementSibling.id, after: c.previousElementSibling && c.previousElementSibling.className, img: q('.pic img').getAttribute('src'), name: tx(q('.nm')), lv: tx(q('.lv')), q: tx(q('.q')), top: Array.from(q('.top').children).map(e => e.className + ':' + tx(e)).join('|'),
+    return { shown: !c.classList.contains('hidden'), before: c.nextElementSibling && c.nextElementSibling.id, after: c.previousElementSibling && c.previousElementSibling.className, img: q('.pic img').getAttribute('src'), name: tx(q('.nm')), lv: tx(q('.lv')), q: tx(q('.q')), top: Array.from(q('.top').children).map(e => e.className + ':' + tx(e)).join('|'), tyTips: Array.from(c.querySelectorAll('.ty')).map(e => e.title).join(','), tyImgs: Array.from(c.querySelectorAll('.ty img')).map(e => e.getAttribute('src')).join(','),
       stats: Array.from(c.querySelectorAll('.st')).map(e => tx(e.querySelector('.k')) + '=' + tx(e.querySelector('.v')) + '/' + tx(e.querySelector('.iv'))), want: ['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => st[k].toLocaleString('en-US')),
       gold: c.querySelectorAll('.bar i.max').length, types: Array.from(c.querySelectorAll('.ty')).map(tx), moves: !!q('.mv'), rowImgs: Array.from(document.querySelectorAll('#lvOut tbody tr:not(.sec)'))[0].querySelectorAll('img.mon').length,
       rowSrc: (document.querySelector('#lvOut img.mon') || {}).getAttribute && document.querySelector('#lvOut img.mon').getAttribute('src') }; });
-  ok('the card of the chosen Pokémon, between the title and the account tabs: its picture (the team cards\u2019 sprites), then on one line: name, level, types, quality, IV', card.shown && card.before === 'lvAcc' && card.after === 'lvhead' && card.img === 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/260.png' && card.top === 'nm:Swampert|lv:Lv 677|ty:Water|ty:Ground|q:\u00d73.28|q ivt:IV 176/192', card.top);
+  ok('the card of the chosen Pokémon, between the title and the account tabs: its picture (the team cards\u2019 sprites), then on one line: name, level, its types as icons (their names on hover), quality, IV', card.shown && card.before === 'lvAcc' && card.after === 'lvhead' && card.img === 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/260.png' && card.top === 'nm:Swampert|lv:Lv 677|ty:|ty:|q:\u00d73.28|q ivt:IV 176/192' && card.tyTips === 'Water,Ground' && card.tyImgs === 'type-icons/water.png,type-icons/ground.png', card);
   ok('...its six stats at that level (leveling.js) with their IVs, a full IV (32) in gold; no moves line', card.stats.join(',') === ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'].map((k, i) => k + '=' + card.want[i] + '/' + [30, 32, 32, 27, 25, 30][i]).join(',') && card.gold === 2 && !card.moves, card);
   ok('the hunts have the small pictures of their Pokémon, left of the name', card.rowImgs >= 1 && /black-white\/\d+\.png$/.test(card.rowSrc), [card.rowImgs, card.rowSrc]);
   ok('...its level in the level box, nothing to go back to', v.level === '677' && v.back === true, v);
   ok('VIP as the account has it (no switch: the numbers match the account); the XP bonus says +50%, the rest not known before a kill is read', !v.vipSwitch && /^XP bonus: \+50% \(VIP \+50%, Bestiary\) \u00b7 no kill read yet: the other bonuses are not known$/.test(v.bonus), v.bonus);
-  ok('the day\u2019s types (Thursday: Ground, Flying) and when the day changes; no switch: both lists are always there', /^Today: Ground, Flying \(changes at .+\)$/.test(v.day) && !v.dailySwitch, v.day);
-  ok('the table: #, Hunt, Lv, Hits / kill, Kills / h, XP / h', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h', v.heads);
+  ok('the day\u2019s types as icons (Thursday: Ground, Flying; their names on hover) and when the day changes; no switch: both lists are always there', /^Today:Ground=type-icons\/ground\.png,Flying=type-icons\/flying\.png:\(changes at .+\)$/.test(v.day) && !v.dailySwitch, v.day);
+  ok('the table: #, Hunt, Lv, Hits / kill, Kills / h, XP / h, and the gold an hour too (dimmed, as the XP is in Gold mode)', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h|Gold / h' && /^\$[\d.,]+[KM]?$/.test(v.rows[1].cells[6]) && await p.evaluate(() => document.querySelector('#lvOut tbody tr:not(.sec) td:last-child').classList.contains('dim')), [v.heads, v.rows[1]]);
   const secs = v.rows.filter(r => r.sec).map(r => r.cells[0]);
-  ok('...the daily-type hunts first, then the other hunts', secs.join('|') === 'Daily type: Ground, Flying|Other hunts' && v.rows[1] && !v.rows[1].sec, secs);
+  ok('...the daily-type hunts first, then the other hunts', secs.join('|') === 'Daily type|Other hunts' && v.secIcons === 'Ground,Flying' && v.rows[1] && !v.rows[1].sec, [secs, v.secIcons]);
+  // the arrows: the next day (Friday: Psychic, Bug, Rock), its tipo do dia section; back to today
+  await click(p, '#lvDay [data-d="1"]'); v = await look(p);
+  const friDaily = v.rows.slice(1, v.rows.findIndex((r, i) => i > 0 && r.sec)).map(r => r.cells[1]);
+  ok('the \u25b6 arrow: tomorrow (Friday: Psychic, Bug, Rock), no time of change, a "Back to today" button; the tipo do dia section is that day\u2019s', /^Tomorrow:Psychic=[^,]+,Bug=[^,]+,Rock=[^,]+:$/.test(v.day) && v.secIcons === 'Psychic,Bug,Rock' && v.rows[0].cells[0] === 'Daily type \u00b7 Tomorrow' && friDaily.length > 0 && await p.evaluate(names => names.every(n => { const h = HUNT_DATA.hunts.find(x => n.indexOf(x.name) === 0); return h && ['PSYCHIC', 'BUG', 'ROCK'].indexOf(h.type) >= 0; }), friDaily) && await p.evaluate(() => !!document.querySelector('#lvDay [data-d="0"]')), [v.day, v.secIcons, v.rows[0], friDaily]);
+  await click(p, '#lvDay [data-d="1"]'); v = await look(p);
+  ok('...again: Saturday by its name (Ghost, Dragon)', /^Saturday:Ghost=[^,]+,Dragon=[^:]+:$/.test(v.day), v.day);
+  await click(p, '#lvDay [data-d="-1"]'); await click(p, '#lvDay [data-d="-1"]'); await click(p, '#lvDay [data-d="-1"]'); v = await look(p);
+  ok('...\u25c0 three times: Wednesday (Ice, Fighting, Poison)', /^Wednesday:Ice=[^,]+,Fighting=[^,]+,Poison=[^:]+:$/.test(v.day), v.day);
+  await click(p, '#lvDay [data-d="0"]'); v = await look(p);
+  ok('..."Back to today": Thursday again, with the time of change', /^Today:Ground=.+:\(changes at .+\)$/.test(v.day) && v.secIcons === 'Ground,Flying', v.day);
   // the numbers are those of leveling.js for that Pokémon
   const want = await p.evaluate(() => { const M = LEVELING.make(HUNT_DATA), r = M.rank({ speciesId: 260, level: 677, quality: 3.28, growth: { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 } }, { daily: ['GROUND', 'FLYING'], bonus: 1.5, speciesBonus: { 449: 0.04 }, maxUnlock: 650 });
     return { d: r.daily.map(h => [h.name, String(h.level), h.hpk.toFixed(2), h.killsH.toLocaleString('en-US'), (h.xph / 1e6).toFixed(2) + 'M']), o: r.other.map(h => [h.name, String(h.level), (h.xph / 1e6).toFixed(2) + 'M']) }; });
@@ -120,8 +130,17 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   const capRows = v.rows.filter(r => !r.sec && r.cells.length === 8 && r.cells[capCol] !== '0.00').map(r => r.cells[1]);
   ok('auto-catch limited to some species (its names, "Hippopotas, Nobody"): captures only on that hunt; the picker says so', capRows.length === 1 && /Hippopotas/.test(capRows[0]) && /catches only: Hippopotas/.test(await p.evaluate(() => document.getElementById('lvBall').title)), [capRows, await p.evaluate(() => document.getElementById('lvBall').title)]);
   await p.s(2, { autoCatchNames: '' });
+  // the Golden Amulet of the account: +20% coins in Gold mode, shown next to the ball picker and in the tooltip of Gold / h
+  const amTxt = () => p.evaluate(() => ({ tag: document.getElementById('lvAmulet').classList.contains('hidden') ? '' : document.getElementById('lvAmulet').textContent, tip: (Array.from(document.querySelectorAll('#lvOut th')).find(th => th.textContent === 'Gold / h') || {}).title || '' }));
+  const g0 = await p.evaluate(() => document.querySelector('#lvOut tbody tr:not(.sec) td:last-child').textContent);
+  let at = await amTxt();
+  ok('no Golden Amulet: no tag, and the tooltip of Gold / h says it is not counted', at.tag === '' && /nor a Golden Amulet/.test(at.tip), at);
+  await p.s(2, { goldenAmuletUntil: Date.now() + 864e5 }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); at = await amTxt();
+  const g1 = await p.evaluate(() => document.querySelector('#lvOut tbody tr:not(.sec) td:last-child').textContent);
+  ok('the Golden Amulet on: "\u2726 Golden Amulet +20% coins" next to the ball, the tooltip says so, and the gold an hour goes up', at.tag === '\u2726 Golden Amulet +20% coins' && /adds \+20% to the coins/.test(at.tip) && parseFloat(g1.replace(/[^\d.]/g, '')) > parseFloat(g0.replace(/[^\d.]/g, '')), [at, g0, g1]);
+  await p.s(2, { goldenAmuletUntil: 0 });
   await setIn(p, '#lvBall', 'ultra-ball', 'change'); await click(p, '#lvGoalXp'); v = await look(p);
-  ok('...back to XP: the normal columns', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h', v.heads);
+  ok('...back to XP: the normal columns', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h|Gold / h', v.heads);
   // the item filter
   const it = () => p.evaluate(() => ({ btn: document.getElementById('lvItemBtn').textContent.trim(), pop: !document.getElementById('lvItemPop').classList.contains('hidden'), clear: !document.getElementById('lvItemClear').classList.contains('hidden'),
     sort: !document.getElementById('lvSort').classList.contains('hidden'), sortOn: document.querySelector('#lvSort button.on') && document.querySelector('#lvSort button.on').id, note: document.getElementById('lvItemNote').textContent,
@@ -132,15 +151,15 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   ok('...it opens a list of the items that drop, with their pictures, and its search box finds them (accents or not)', iv.pop && iv.list.indexOf('earth-stone|Pedra da Terra|item-icons/earth-stone.png') >= 0 && iv.list.length < 10, iv.list);
   await p.evaluate(() => document.querySelector('#lvItemList [data-item="earth-stone"]').click()); await wait(p); iv = await it(); v = await look(p);
   ok('...choosing one: the button shows it, with a cross and the sort buttons (XP / h first); the line says in how many hunts it drops', !iv.pop && iv.btn === 'Pedra da Terra' && iv.clear && iv.sort && iv.sortOn === 'lvSortXp' && iv.note === 'Pedra da Terra drops in 3 hunts', iv);
-  ok('...the table: only those 3 hunts, with two more columns, the chance a kill and the items an hour (the daily-type hunt with its +25% loot chance)', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h|Chance|Items / h' && v.rows.filter(r => !r.sec && r.cells.length === 8).length === 3 && v.rows.some(r => /Hippopotas/.test(r.cells[1]) && r.cells[6] === '0.38%'), v.rows.map(r => r.cells));
+  ok('...the table: only those 3 hunts, with two more columns, the chance a kill and the items an hour (the daily-type hunt with its +25% loot chance)', v.heads.join('|') === '#|Hunt|Lv|Hits / kill|Kills / h|XP / h|Gold / h|Chance|Items / h' && v.rows.filter(r => !r.sec && r.cells.length === 9).length === 3 && v.rows.some(r => /Hippopotas/.test(r.cells[1]) && r.cells[7] === '0.38%'), v.rows.map(r => r.cells));
   await click(p, '#lvSortItem'); iv = await it(); v = await look(p);
-  const ih = v.rows.filter(r => !r.sec && r.cells.length === 8).map(r => parseFloat(r.cells[7]));
+  const ih = v.rows.filter(r => !r.sec && r.cells.length === 9).map(r => parseFloat(r.cells[8]));
   ok('...sorted by items an hour: the button lit, the choice kept', iv.sortOn === 'lvSortItem' && await p.evaluate(() => localStorage.getItem('hg.lvSort')) === '"item"' && ih.length === 3, [iv.sortOn, ih]);
   await click(p, '#lvItemBtn'); iv = await it();
   await p.keyboard.press('Escape'); const afterEsc = await it(); v = await look(p);
   ok('...Esc closes the item list first, the box stays open', iv.pop && !afterEsc.pop && v.open, [iv.pop, afterEsc.pop, v.open]);
   await click(p, '#lvItemClear'); iv = await it(); v = await look(p);
-  ok('...the cross: every hunt again, the normal columns', iv.btn === 'Item' && !iv.clear && !iv.sort && v.heads.length === 6, [iv, v.heads]);
+  ok('...the cross: every hunt again, the normal columns', iv.btn === 'Item' && !iv.clear && !iv.sort && v.heads.length === 7, [iv, v.heads]);
   // a hunt more than 60 levels above the Pokémon (the item list can show them): marked risky
   await setIn(p, '#lvLevel', '500', 'change'); await click(p, '#lvItemBtn'); await setIn(p, '#lvItemFind', 'terra', 'input');
   await p.evaluate(() => document.querySelector('#lvItemList [data-item="earth-stone"]').click()); await wait(p); v = await look(p);
@@ -170,7 +189,7 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   await click(p, '#btnLevel'); await wait(p, 400); v = await look(p);
   const pt = await p.evaluate(() => ({ title: document.getElementById('btnLevel').title, h: document.getElementById('lvTitle').textContent, foot: document.querySelector('#levelBox .lvsub').title }));
   ok('in Portuguese: the button, the title, the note', pt.title === 'Upar: as melhores hunts para o XP de um Pok\u00e9mon' && pt.h === 'Upar' && /^Uma estimativa/.test(pt.foot), pt);
-  ok('...the day\u2019s types, the bonus, the sections and the table in Portuguese (with the decimal comma)', /^Hoje: Terrestre, Voador \(muda às .+\)$/.test(v.day) && /^B\u00f4nus de XP: \+50%/.test(v.bonus) && v.rows[0].cells[0] === 'Tipo do dia: Terrestre, Voador' && v.heads.join('|') === '#|Hunt|Nv|Golpes / abate|Abates / h|XP / h' && /^\d+,\d\dM$/.test(v.rows[1].cells[5]), [v.day, v.bonus, v.rows[0], v.heads, v.rows[1]]);
+  ok('...the day\u2019s types, the bonus, the sections and the table in Portuguese (with the decimal comma)', /^Hoje:Terrestre=[^,]+,Voador=[^:]+:\(muda às .+\)$/.test(v.day) && /^B\u00f4nus de XP: \+50%/.test(v.bonus) && v.rows[0].cells[0] === 'Tipo do dia' && v.secIcons === 'Terrestre,Voador' && v.heads.join('|') === '#|Hunt|Nv|Golpes / abate|Abates / h|XP / h|Ouro / h' && /^\d+,\d\dM$/.test(v.rows[1].cells[5]), [v.day, v.bonus, v.rows[0], v.heads, v.rows[1]]);
   ok('...the Pokémon list too', v.groups[0].indexOf('Equipe:') === 0 && /^\u25b6 Swampert \u00b7 Nv 677 \u00b7 \u00d73,28$/.test(v.optText[0]), [v.groups, v.optText[0]]);
   ok('no JavaScript errors (Portuguese)', p.errors.length === 0, p.errors); await p.context().close();
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

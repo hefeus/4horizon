@@ -329,7 +329,15 @@
   #lvCard .st .bar i { display: block; height: 100%; border-radius: 3px; background: var(--blue, #5aa9ff); }
   #lvCard .st .bar i.max { background: var(--gold); }
   #lvCard .st .iv { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; font-size: 11px; }
-  #lvCard .ty { padding: 1px 8px; border-radius: 9px; border: 1px solid var(--line2); color: var(--text); font-size: 11px; }
+  #lvCard .ty { display: inline-flex; }
+  #levelBox img.tyi { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: middle; flex: none; }
+  #lvCard .ty img.tyi { width: 22px; height: 22px; }
+  #lvDay { display: inline-flex; align-items: center; gap: 5px; }
+  #lvDay .dl { color: var(--text); font-weight: 600; min-width: 44px; text-align: center; }
+  #levelBox button.lvday { height: 22px; padding: 0 6px; font-size: 10px; }
+  #levelBox button.lvday.today { font-size: 11px; }
+  #lvOut tr.sec td .st { margin-right: 8px; vertical-align: middle; }
+  #lvOut tr.sec td img.tyi { margin-right: 3px; }
   #lvOut td.hn img.mon { width: 34px; height: 34px; image-rendering: pixelated; object-fit: contain; vertical-align: middle; margin: -10px 2px -10px -6px; }
   #lvAcc { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
   #lvAcc button { max-width: 150px; font-size: 12px; font-weight: 600; }
@@ -495,6 +503,7 @@
     </div>
     <div class="lvrow" id="lvItemRow">
       <span id="lvGoal" class="lvseg" role="group" aria-label="Best hunts for"><span class="lvdim">Best:</span><button id="lvGoalXp" class="on" title="The hunts with the most Pokémon XP an hour">XP</button><button id="lvGoalGold" title="The hunts with the most gold an hour">Gold</button></span>
+      <span id="lvAmulet" class="lvdim hidden" data-no-i18n></span>
       <select id="lvBall" class="hidden" title="The ball auto-catch throws, one a kill: its price and its catch chance count in the gold" aria-label="Ball"></select>
       <span class="lvitem"><button id="lvItemBtn" class="lvgold" title="Only the hunts that drop an item" aria-haspopup="listbox" aria-expanded="false">Item</button><button id="lvItemClear" class="lvx hidden" title="Show every hunt again" aria-label="Show every hunt again">&#10005;</button>
         <div id="lvItemPop" class="hidden"><input type="text" id="lvItemFind" placeholder="Search an item…" aria-label="Search an item"><div id="lvItemList" role="listbox" data-no-i18n></div></div></span>
@@ -1531,7 +1540,7 @@
     // hunting, and the list picks any other of that account. VIP is as the account has it (no switch); the hunts of the day's types (+25%) are listed first, then the others.
     // Nothing runs while it is closed. The hunt data (hunt-data.js) is loaded the first time it opens.
     const lvBox = document.getElementById('levelBox');
-    const lv = { n: null, id: null, level: null, find: '', roster: null, key: null, model: null, loading: null, timer: null, lastMon: null, item: null, sort: store.get('lvSort', 'xp') === 'item' ? 'item' : 'xp',
+    const lv = { n: null, id: null, level: null, find: '', roster: null, key: null, model: null, loading: null, timer: null, lastMon: null, item: null, dayOff: 0, sort: store.get('lvSort', 'xp') === 'item' ? 'item' : 'xp',
       goal: store.get('lvGoal', 'xp') === 'gold' ? 'gold' : 'xp', ball: null };          // (goal: Best XP or Gold, and the ball of the Gold mode: kept)
     const lvOpenNow = () => !lvBox.classList.contains('hidden');
     // every write to the table goes through here, so that the next table is always drawn (it is only skipped when it is the very one on screen: a reopened box once kept "Loading…")
@@ -1561,7 +1570,7 @@
     async function lvOpen() {
       lvBox.classList.remove('hidden');
       const b = document.getElementById('btnLevel'); b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
-      lvSetAccount(lvDefaultAccount()); lv.item = null; lvItemPop(false);
+      lvSetAccount(lvDefaultAccount()); lv.item = null; lv.dayOff = 0; lvItemPop(false);
       lvOutSet('<div class="msg">' + esc(t('Loading…')) + '</div>');
       lvAccounts();
       const D = await lvData();
@@ -1594,9 +1603,12 @@
       sel.value = String(lv.id);
     }
     const lvM = x => I18N.num(x / 1e6, 2) + 'M';
+    const lvTy = (x, TN) => '<img class="tyi" src="type-icons/' + String(x).toLowerCase() + '.png" alt="' + esc(TN[x] || x) + '" title="' + esc(TN[x] || x) + '">';
     // lang-79: the ball of the Gold mode as the account plays: auto-catch off = no captures ('none'), otherwise its own ball (the Ultra Ball when it is not one of the four);
     // the species auto-catch is limited to (its names, "Turtwig, Gible": empty = every one). A ball picked in the list wins until another account or the box opens again.
     const LV_BALLS = ['poke-ball', 'great-ball', 'ultra-ball', 'luxury-ball'];
+    // the Golden Amulet of the account (the game says until when): +20% on the coins of a kill, solo (the game's goldenAmulet.soloBonus)
+    const lvAmulet = live => (typeof live.goldenAmuletUntil === 'number' && live.goldenAmuletUntil > Date.now() && window.HUNT_DATA ? ((HUNT_DATA.cfg.goldenAmulet || {}).soloBonus || 0.2) : 0);
     const lvBallOf = live => lv.ball || (live.autoCatchOn === false ? 'none' : (LV_BALLS.indexOf(live.autoBall) >= 0 ? live.autoBall : 'ultra-ball'));
     const lvCatchOnly = live => { const t = typeof live.autoCatchNames === 'string' ? live.autoCatchNames : ''; if (!t.trim() || !window.HUNT_DATA) return null;
       const want = t.split(/[,;]/).map(x => lvNorm(x.trim())).filter(Boolean), out = []; Object.keys(HUNT_DATA.species).forEach(id => { if (want.indexOf(lvNorm(HUNT_DATA.species[id].n)) >= 0) out.push(Number(id)); }); return out.length ? out : null; };
@@ -1611,7 +1623,7 @@
       const html = '<div class="pic"><img src="' + lvSprite(mon.speciesId, mon.shiny) + '" alt="" onerror="this.style.visibility=\'hidden\'"></div><div>' +
         // (owner, 2026-12-07: one line on top, in this order: name, level, types, quality, IV; no moves)
         '<div class="top"><span class="nm">' + (mon.shiny ? '<span class="sh">\u2726</span>' : '') + esc(lvName(mon)) + '</span>' + (mon.nickname ? '<span class="sp">' + esc(sp.n) + '</span>' : '') +
-        '<span class="lv">' + esc(t('Lv {n}', { n: L })) + '</span>' + (sp.t || []).map(x => '<span class="ty">' + esc(TN[x] || x) + '</span>').join('') +
+        '<span class="lv">' + esc(t('Lv {n}', { n: L })) + '</span>' + (sp.t || []).map(x => '<span class="ty" title="' + esc(TN[x] || x) + '">' + lvTy(x, TN) + '</span>').join('') +
         (typeof mon.quality === 'number' ? '<span class="q">\u00d7' + I18N.num(mon.quality, 2) + '</span>' : '') + (mon.growth ? '<span class="q ivt">IV ' + ivSum + '/192</span>' : '') + '</div>' +
         '<div class="stats">' + rows + '</div></div>';
       el.classList.toggle('shiny', !!mon.shiny); el.classList.remove('hidden');
@@ -1636,8 +1648,13 @@
       document.getElementById('lvLevelBack').disabled = !lv.level;
       // VIP as the account has it: the game's VIP end date (character), or the VIP part of its latest kill (owner, 2026-12-07: no switch, the numbers match the account)
       const vipOn = live.vip === true || !!(r.kill && r.kill.bonus && r.kill.bonus.vip > 0), dailyOn = true;          // (owner, 2026-12-07: always both lists, the daily-type hunts and the others: no switch)
-      const day = M.dayAt(Date.now()), TN = TYPE_NAME(), types = day.types.map(x => TN[x] || x).join(', ');
-      say('lvDay', esc(t('Today: {types} (changes at {time})', { types: types, time: new Date(day.next).toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' }) })));
+      // lang-79 (owner): the day's types as icons, and arrows to see another day of the week: its types, and the tipo do dia section of the table for it
+      const day = M.dayAt(Date.now()), TN = TYPE_NAME(), off = ((lv.dayOff % 7) + 7) % 7, wd = (day.weekday + off) % 7;
+      const dayTypes = off ? (((HUNT_DATA.cfg.dailyTypes || {}).schedule || [])[wd] || []) : day.types, types = dayTypes.map(x => TN[x] || x).join(', ');
+      const WD = [t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday'), t('Sunday')], dayName = off === 0 ? t('Today') : off === 1 ? t('Tomorrow') : WD[wd];
+      say('lvDay', '<button type="button" class="lvday" data-d="-1" title="' + esc(t('Previous day')) + '" aria-label="' + esc(t('Previous day')) + '">\u25c0</button><span class="dl">' + esc(dayName) + '</span>' + dayTypes.map(x => lvTy(x, TN)).join('') +
+        (off === 0 ? '<span class="lvdim">' + esc(t('(changes at {time})', { time: new Date(day.next).toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' }) })) + '</span>' : '') +
+        '<button type="button" class="lvday" data-d="1" title="' + esc(t('Next day')) + '" aria-label="' + esc(t('Next day')) + '">\u25b6</button>' + (off ? '<button type="button" class="lvday today" data-d="0">' + esc(t('Back to today')) + '</button>' : ''));
       const bonus = LEVELING.bonusFrom(r.kill, vipOn, M.vipBonus), pv = x => Math.round(x * 1000) / 10, pct = x => { const v = pv(x); return Number.isInteger(v) ? String(v) : I18N.num(v, 1); };          // (one decimal when it has one: +27.5%, so the parts add up to the total)
       // each bonus by its name, as the game lists them on a kill (xpBonus.pokemon: boost, guild, calendar...), the biggest first; a name we do not know is shown as the game writes it
       const BONUS_NAME = { boost: t('Boost'), calendar: t('Calendar'), discord: t('Discord'), guild: t('Guild'), prey: t('Prey'), twitch: t('Twitch'), twitchWatch: t('Twitch'), kick: t('Kick'), beta: t('Beta') };
@@ -1657,7 +1674,7 @@
       say('lvBonus', esc(t('XP bonus: +{p}%', { p: pct(bonus.total - 1) }) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + ' \u00b7 ' + (bonus.read ? t('read from the latest kill') : t('no kill read yet: the other bonuses are not known'))) +
         (!mon.growth || typeof mon.quality !== 'number' ? '<br><span class="lvwarn">' + esc(t('The game did not send the IVs or the quality of this Pokémon: they count as 0 and \u00d71.')) + '</span>' : ''));
       let res = null;
-      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { daily: dailyOn ? day.types : null, bonus: bonus.total, speciesBonus: spBonus, item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
+      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
       lvItemShow(res); lvGoalShow(); lvCard(mon, L, res);
       if (!res || !res.rows.length) { lvOutSet('<div class="msg">' + esc(lv.item ? t('No hunt drops this item.') : t('No hunt within reach of this level.')) + '</div>'); return; }
       const byItem = !!res.item, gold = lv.goal === 'gold', dash = '\u2014';
@@ -1668,9 +1685,10 @@
       const ballId = lvBallOf(live), ballName = ((HUNT_DATA.balls || []).find(b => b.id === ballId) || { name: 'Ultra Ball' }).name;
       // the columns after Hunt and Lv: [heading, its tooltip, the cell of a hunt in reach, css class]; a hunt out of reach gets a dash in the columns of the model
       const C = [[t('Hits / kill'), t('Hits a kill takes, on average (1 = one shot)'), h => I18N.num(h.hpk, 2), ''], [t('Kills / h'), '', h => I18N.int(h.killsH), '']];
+      const goldTip = t('Gold an hour: the coins of each kill, the loot sold to the NPC (rare drops of $10,000 or more left out) and the captures sold, less the balls ({ball}: {price} each)', { ball: ballName, price: money(((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).diamonds ? 0 : (((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).price || 0)) }) + ' ' + (lvAmulet(live) ? t('Solo play: a party is not counted. The Golden Amulet of this account adds +{p}% to the coins.', { p: Math.round(lvAmulet(live) * 100) }) : t('Solo play: a party is not counted, nor a Golden Amulet (this account has none on).'));
       if (gold) C.push([t('Captures / h'), (ballId === 'none' ? t('Auto-catch is off on this account: no captures, no balls') : t('Pok\u00e9mon caught an hour with auto-catch, one {ball} a kill', { ball: ballName })), h => perH(h.capturesH), ''], [t('XP / h'), '', h => lvM(h.xph), 'dim'],
-        [t('Gold / h'), t('Gold an hour: the coins of each kill, the loot sold to the NPC (rare drops of $10,000 or more left out) and the captures sold, less the balls ({ball}: {price} each)', { ball: ballName, price: money(((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).diamonds ? 0 : (((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).price || 0)) }), h => money(h.goldH), 'xp gold']);
-      else C.push([t('XP / h'), '', h => lvM(h.xph), 'xp']);
+        [t('Gold / h'), goldTip, h => money(h.goldH), 'xp gold']);
+      else C.push([t('XP / h'), '', h => lvM(h.xph), 'xp'], [t('Gold / h'), goldTip, h => money(h.goldH), 'dim']);          // (owner, 2026-12-07: XP mode shows the gold an hour too, as Gold mode shows the XP)
       if (byItem) C.push([t('Chance'), t('The chance a kill drops it (with the daily type\u2019s +25% loot chance on the day\u2019s hunts; boosts left out)'), h => chance(h.itemChance), '', true], [t('Items / h'), t('How many an hour: kills an hour \u00d7 chance \u00d7 the average amount'), h => perH(h.itemH), 'xp']);
       const cols = 3 + C.length;
       const row = (h, i) => '<tr' + (h.id === now ? ' class="now"' : '') + (h.reach === false ? ' title="' + esc(t('Out of reach for this Pok\u00e9mon: a kill would take more than 400 hits')) + '"' : '') + '><td class="n">' + (i + 1) + '</td><td class="hn">' + ((huntById[h.id] || { ids: [] }).ids.slice(0, 3).map(id => '<img class="mon" src="' + lvSprite(id) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">').join('')) + esc(h.name) +
@@ -1681,7 +1699,7 @@
         '</td><td class="n">' + h.level + '</td>' + C.map(c => '<td class="n ' + c[3] + (h.reach === false && !c[4] ? ' oor' : '') + '">' + (h.reach === false && !c[4] ? dash : c[2](h)) + '</td>').join('') + '</tr>';
       const sec = text => '<tr class="sec"><td colspan="' + cols + '">' + esc(text) + '</td></tr>';
       let body = '';
-      if (dailyOn) body += sec(t('Daily type: {types}', { types: types })) + (res.daily.length ? res.daily.map(row).join('') : '<tr><td colspan="' + cols + '" class="lvdim">' + esc(byItem ? t('No hunt of the day\u2019s types drops it.') : t('No hunt of the day\u2019s types within reach.')) + '</td></tr>') + sec(t('Other hunts'));
+      if (dailyOn) body += '<tr class="sec"><td colspan="' + cols + '"><span class="st">' + esc(t('Daily type')) + (off ? ' \u00b7 ' + esc(dayName) : '') + '</span>' + dayTypes.map(x => lvTy(x, TN)).join('') + '</td></tr>' + (res.daily.length ? res.daily.map(row).join('') : '<tr><td colspan="' + cols + '" class="lvdim">' + esc(byItem ? t('No hunt of the day\u2019s types drops it.') : t('No hunt of the day\u2019s types within reach.')) + '</td></tr>') + sec(t('Other hunts'));
       body += res.other.map(row).join('');
       const html = '<table><thead><tr><th class="n">#</th><th>' + esc(t('Hunt')) + '</th><th class="n">' + esc(t('Lv')) + '</th>' + C.map(c => '<th class="n' + (c[3] === 'dim' ? ' dim' : '') + '"' + (c[1] ? ' title="' + esc(c[1]) + '"' : '') + '>' + esc(c[0]) + '</th>').join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
       if (out.dataset.html !== html) lvOutSet(html);
@@ -1727,6 +1745,7 @@
       const gold = lv.goal === 'gold', sel = document.getElementById('lvBall');
       document.getElementById('lvGoalXp').classList.toggle('on', !gold); document.getElementById('lvGoalGold').classList.toggle('on', gold);
       sel.classList.toggle('hidden', !gold);
+      { const am = lvAmulet(liveState[lv.n] || {}), el = document.getElementById('lvAmulet'); el.classList.toggle('hidden', !gold || !am); const tx = am ? '\u2726 ' + t('Golden Amulet +{p}% coins', { p: Math.round(am * 100) }) : ''; if (el.textContent !== tx) el.textContent = tx; }
       const live = liveState[lv.n] || {}, cur = lvBallOf(live), only = lvCatchOnly(live);
       const html = '<option value="none"' + (cur === 'none' ? ' selected' : '') + '>' + esc(t('No captures (auto-catch off)')) + '</option>' + (HUNT_DATA.balls || []).map(b => '<option value="' + esc(b.id) + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(b.name) + (b.diamonds ? ' (' + t('diamonds') + ')' : ' ($' + I18N.int(b.price) + ')') + '</option>').join('');
       if (sel.dataset.html !== html) { sel.dataset.html = html; sel.innerHTML = html; }
@@ -1736,6 +1755,7 @@
     document.getElementById('lvGoalXp').onclick = () => { lv.goal = 'xp'; store.set('lvGoal', 'xp'); lvRender(); };
     document.getElementById('lvGoalGold').onclick = () => { lv.goal = 'gold'; store.set('lvGoal', 'gold'); lvRender(); };
     document.getElementById('lvBall').onchange = e => { lv.ball = e.target.value; lvRender(); };
+    document.getElementById('lvDay').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-d]'); if (!b) return; const d = Number(b.dataset.d); lv.dayOff = d === 0 ? 0 : lv.dayOff + d; lvRender(); });
     window.__lvRender = lvRender;
     document.getElementById('btnLevel').onclick = () => { if (lvOpenNow()) lvClose(); else lvOpen(); };
     document.getElementById('lvClose').onclick = lvClose;

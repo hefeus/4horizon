@@ -1,4 +1,5 @@
-// fetch-item-icons.mjs (lang-79): the pictures of the items that drop in the hunts (the Leveling tool's item filter), saved as item-icons/<item id>.png.
+// fetch-item-icons.mjs (lang-79): the pictures of the items that drop in the hunts (the Leveling tool's item filter), saved as item-icons/<item id>.png,
+// and the 18 type icons, type-icons/<type>.png.
 // Run by hand when the game data is updated (after build-hunts.mjs), from the project folder:   node tools/fetch-item-icons.mjs
 // It is the BUILD that downloads them, once: the app itself never asks the game for a picture (it shows the files of item-icons/, which ship with it).
 // The address of a picture is in the game's own item data: its "art" (/toys/387.png, /ui/items/shiny-stone.png) or its sprite number (/items/11229.png).
@@ -29,4 +30,14 @@ for (const id of [...wanted].sort()) {
   } catch (e) { failed.push(id + ' (' + e.message + ')'); }
   await sleep(WAIT_MS);
 }
-console.log('item icons: ' + wanted.size + ' items that drop · ' + saved + ' downloaded · ' + kept + ' already there · ' + failed.length + ' failed' + (failed.length ? ': ' + failed.slice(0, 12).join(', ') : ''));
+// lang-79: the 18 type icons (the Leveling tool's tipo do dia and the Pokémon card): type-icons/<type>.png, from the game's /types/<type>.png
+const TYPES = ['normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
+mkdirSync('type-icons', { recursive: true });
+for (const ty of TYPES) {
+  const file = 'type-icons/' + ty + '.png';
+  if (existsSync(file)) { kept++; continue; }
+  try { const r = await fetch(SITE + '/types/' + ty + '.png'); const type = r.headers.get('content-type') || '';
+    if (!r.ok || !/^image\/png/.test(type)) failed.push('type ' + ty + ' (' + r.status + ')'); else { writeFileSync(file, Buffer.from(await r.arrayBuffer())); saved++; } } catch (e) { failed.push('type ' + ty + ' (' + e.message + ')'); }
+  await sleep(WAIT_MS);
+}
+console.log('item and type icons: ' + wanted.size + ' items that drop + ' + TYPES.length + ' types · ' + saved + ' downloaded · ' + kept + ' already there · ' + failed.length + ' failed' + (failed.length ? ': ' + failed.slice(0, 12).join(', ') : ''));

@@ -22,6 +22,11 @@ O QUE ELE FAZ
 - Visão geral: uma tabela de todas as contas, as incubadoras (ovos em anéis de contagem regressiva), as últimas
   capturas (com filtros e ordem) e Hoje: shinies, ótimas capturas, drops valiosos, ovos chocados, evoluções e
   novas hunts das 00:00 às 23:59.
+- Upar (o botão ao lado do Analyzer): as melhores hunts para um Pokémon, por XP ou por ouro por hora, num
+  quadro sobre as telas do jogo. Ele usa o Pokémon que está caçando (ou qualquer outro da conta), o tipo do
+  dia (com setas para ver outro dia), o bônus de XP lido do jogo (VIP, boosts, Bestiário, Prey), o auto-catch
+  e o Golden Amulet da conta, e tem um filtro por item. É uma estimativa feita com um modelo do combate do
+  jogo, jogando sozinho.
 - Histórico dos seus totais por dia.
 - Notificações do Windows: um shiny, uma ótima captura, um drop valioso, suprimentos acabando, uma conta que
   parou de caçar, uma nova hunt, uma missão do passe, um objetivo de missão diária, um ovo pronto para chocar.

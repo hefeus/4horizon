@@ -59,7 +59,7 @@ function handle(account, type, msg) {
   // lang-79: the session of the hunt (its coins and kills: the Diagnostics check of the coins a kill) and the size of the party (the session's kills are the party's)
   if (type === 'hunt-session') { const s = msg.session || {}; st.session = { huntId: typeof s.huntId === 'string' ? s.huntId.slice(0, 60) : null, gold: num(s.gold), kills: num(s.kills), party: st.party }; return; }
   if (type === 'party' || type === 'party-leave') { const p = type === 'party' ? msg.party : null, mem = p && Array.isArray(p.members) ? p.members.filter(m => m && m.withParty !== false) : []; st.party = Math.max(1, mem.length); return; }
-  if (type === 'character') { const c = msg.character; if (c && c.activePokemonId != null) st.activeId = String(c.activePokemonId); return; }
+  if (type === 'character') { const c = msg.character; if (c && c.activePokemonId != null) st.activeId = String(c.activePokemonId); if (c && typeof c.goldenAmuletUntil === 'number') st.amuletUntil = c.goldenAmuletUntil > 1e12 ? c.goldenAmuletUntil : c.goldenAmuletUntil * 1000; return; }
   if (type === 'ready') {
     const all = findPokemon(msg);
     if (!all.length) return;                                   // no roster in this message: keep what we have
@@ -134,7 +134,7 @@ function info() {
   return Object.keys(accounts).map(n => { const st = accounts[n], list = Object.keys(st.mons).map(k => st.mons[k]);
     return { n: Number(n), pokemon: list.length, team: list.filter(m => m.slot !== null && m.slot !== undefined).length, withGrowth: list.filter(m => m.growth).length, withQuality: list.filter(m => m.quality !== undefined).length,
       withTms: list.filter(m => m.tms && m.tms.length).length, active: !!(st.activeId && st.mons[st.activeId]), readyAgeSec: st.readyAt ? Math.round((Date.now() - st.readyAt) / 1000) : null,
-      killsRead: st.kills, killShape: st.killShape, dexShape: st.dexShape, coins: coinsCheck(st.session) };
+      killsRead: st.kills, killShape: st.killShape, dexShape: st.dexShape, coins: coinsCheck(st.session, st.amuletUntil > Date.now() ? 0.2 : 0) };
   });
 }
 
@@ -144,7 +144,8 @@ function coinRangeOf(huntId) {
   if (coinRanges === null) { coinRanges = {}; try { const t = require('fs').readFileSync(require('path').join(__dirname, 'hunt-data.js'), 'utf8').replace(/^\s*window\.HUNT_DATA\s*=\s*/, '').replace(/;\s*$/, ''); (JSON.parse(t).hunts || []).forEach(h => { if (Array.isArray(h.coinR)) coinRanges[h.id] = h.coinR; }); } catch (e) {} }
   return coinRanges[huntId] || null;
 }
-function coinsCheck(s) {
+function coinsCheck(s, amulet) {
+  const k = 1 + (amulet || 0), am = amulet ? ' (Golden Amulet on: +' + Math.round(amulet * 100) + '%)' : '', party = s && s.party > 1 ? ' (in a party of ' + s.party + ': the tool counts solo play)' : '';
   if (!s || !s.huntId) return null;
   const r = coinRangeOf(s.huntId), own = s.kills !== undefined ? s.kills / (s.party || 1) : undefined;
   if (!r) return { hunt: s.huntId, state: 'hunt not in the data' };
@@ -152,7 +153,7 @@ function coinsCheck(s) {
   if (!(own >= 20)) return { hunt: s.huntId, state: 'not yet (fewer than 20 kills)' };
   const per = s.gold / own;
   if (r[1] === 0) return { hunt: s.huntId, state: per === 0 ? 'none, as the game data says (no coins in this region)' : 'coins, but the game data says none here' };
-  return { hunt: s.huntId, state: per < r[0] * 0.95 ? 'BELOW the game\u2019s range' : per > r[1] * 1.05 ? 'ABOVE the game\u2019s range' : 'inside the game\u2019s range' };
+  return { hunt: s.huntId, state: (per < r[0] * k * 0.95 ? 'BELOW the game\u2019s range' : per > r[1] * k * 1.05 ? 'ABOVE the game\u2019s range' : 'inside the game\u2019s range') + am + party };
 }
 
 let started = false;

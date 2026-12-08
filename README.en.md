@@ -14,6 +14,7 @@ GitHub: https://github.com/venom1337idle/4horizon
 - **Up to four game panels** in one window (Settings › Game panels: 1 to 4). Each panel keeps its own login.
 - **Summary** of each account, or of all of them: gold, XP and kills per hour, the team, the session, supplies, drops, the best catch, and a comparison with your best hunts.
 - **Overview**: a table of all accounts, the incubators (eggs as countdown rings), the latest captures (with filters and sorting), and **Today**: shinies, great catches, valuable drops, hatched eggs, evolutions and new hunts from 00:00 to 23:59.
+- **Leveling** (the button beside Analyzer): the best hunts for a Pokémon, by XP or by gold an hour, in a box over the game screens. It uses the Pokémon that is hunting (or any other of the account), the daily type (with arrows to see another day), the XP bonus read from the game (VIP, boosts, Bestiário, Prey), the account's auto-catch and Golden Amulet, and has an item filter. It is an estimate from a model of the game's combat, for solo play.
 - **History** of your daily totals.
 - **Windows notifications**: a shiny, a great catch, a valuable drop, supplies running low, an account that stops hunting, a new hunt, a battle pass mission, a daily mission goal, an egg ready to hatch. With quiet hours, and a **silent mode** button.
 - **Buttons for each panel**: Centro, Market, Mochila, Hunts, *Back to last hunt*, zoom.
