@@ -459,6 +459,8 @@
     "Flying": "Voador",
     "Friday": "Sexta",
     "Ghost": "Fantasma",
+    "Go hunt here: {name}": "Caçar aqui: {name}",
+    "Going to the hunt: {name}": "Indo para a hunt: {name}",
     "Gold": "Ouro",
     "Gold / h": "Ouro / h",
     "Gold an hour: the coins of each kill, the loot sold to the NPC (rare drops of $10,000 or more left out) and the captures sold, less the balls ({ball}: {price} each)": "Ouro por hora: as moedas de cada abate, o loot vendido ao NPC (sem os drops raros de $10.000 ou mais) e as capturas vendidas, menos as bolas ({ball}: {price} cada)",

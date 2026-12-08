@@ -13,7 +13,8 @@ const ROSTERS = {
     { id: 'g', speciesId: 94, level: 500, quality: 2, growth: G, shiny: false, nickname: null, slot: null, tms: [] }], total: 1003, others: 1001, dex: { 449: 30000, 415: 100 }, bestiary: {} },
   3: { activeId: null, readyAt: 0, kill: null, pokemon: [], total: 0, others: 0 }
 };
-const STUB = `window.__rosters = ${JSON.stringify(ROSTERS)}; window.__asked = []; __bridgeObject.rosterGet = async (n, q) => { window.__asked.push(n); window.__q = q; const r = window.__rosters[n]; return r ? JSON.parse(JSON.stringify(r)) : { pokemon: [], activeId: null, readyAt: 0, kill: null }; };`;
+const STUB = `window.__go = []; window.__goWait = 0; window.__goAnswer = { ok: true }; __bridgeObject.navHunt = async (n, h) => { window.__go.push([n, h]); await new Promise(r => setTimeout(r, window.__goWait)); return window.__goAnswer; };
+  window.__rosters = ${JSON.stringify(ROSTERS)}; window.__asked = []; __bridgeObject.rosterGet = async (n, q) => { window.__asked.push(n); window.__q = q; const r = window.__rosters[n]; return r ? JSON.parse(JSON.stringify(r)) : { pokemon: [], activeId: null, readyAt: 0, kill: null }; };`;
 const wait = (p, ms) => p.waitForTimeout(ms || 250);
 const look = p => p.evaluate(() => {
   const box = document.getElementById('levelBox'), q = s => box.querySelector(s), txt = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '';
@@ -77,6 +78,18 @@ const firstOf = (rows, after) => { let i = after ? rows.findIndex(r => r.sec && 
   ok('the hunt the account is on now is marked; no line under the table and no note at the bottom (the note is the tooltip of the subtitle)', nowRow && /\u25b6 now/.test(nowRow.cells[1]) && v.now === '' && v.foot === '' && /^An estimate from a model/.test(v.subTip), [nowRow, v.now, v.foot, v.subTip]);
   const st0 = v.rows.filter(r => /\u2605/.test(r.cells[1] || ''));
   ok('Pokédex stars: the hunt of a species with 30,000 kills (2 stars) gets +4% on that hunt only, marked \u26052 +4% (100 kills: no star, nothing)', st0.length === 1 && /Hippopotas.*\u26052 \+4%/.test(st0[0].cells[1]) && !v.rows.some(r => /Combee.*\+\d+%/.test(r.cells[1] || '')), st0);
+  // the \u25b6 of a row: go hunting there, at once, on the account of the box (what Back to last hunt does)
+  const gos = await p.evaluate(() => Array.from(document.querySelectorAll('#lvOut tbody tr:not(.sec)')).map(tr => ({ now: tr.classList.contains('now'), go: tr.querySelector('button.lvgo') ? tr.querySelector('button.lvgo').title : null, num: tr.children[0].textContent })));
+  ok('every hunt row has a \u25b6 "Go hunt here: <hunt>" before its number (the number still reads as it is); the hunt the account is on now has none', gos.length > 5 && gos.every(g => g.now ? g.go === null : /^Go hunt here: .+/.test(g.go)) && gos.some(g => g.now) && gos.every(g => /^\d+$/.test(g.num)), gos.slice(0, 4));
+  const firstOther = await p.evaluate(() => { const b = document.querySelector('#lvOut button.lvgo'); return { id: b.dataset.go, name: b.title.replace(/^Go hunt here: /, '') }; });
+  await p.evaluate(() => { window.__goWait = 400; }); await p.evaluate(() => document.querySelector('#lvOut button.lvgo').click()); await wait(p, 60);
+  await p.evaluate(() => { const b = document.querySelector('#lvOut button.lvgo'); if (b) b.click(); }); await wait(p, 600);
+  let go = await p.evaluate(() => ({ calls: window.__go.slice(), toast: document.getElementById('toast').textContent }));
+  ok('pressed: the game is asked to go to that hunt on account 2 (its id and name), once even if pressed twice meanwhile, and the message says so', go.calls.length === 1 && go.calls[0][0] === 2 && go.calls[0][1].id === firstOther.id && go.calls[0][1].name === firstOther.name && go.toast === 'Account 2: Going to the hunt: ' + firstOther.name, go);
+  await p.evaluate(() => { window.__goWait = 0; window.__goAnswer = { ok: false, reason: 'hunt did not open' }; document.querySelector('#lvOut button.lvgo').click(); }); await wait(p, 200);
+  go = await p.evaluate(() => document.getElementById('toast').textContent);
+  ok('...when the game\u2019s panel does not show the hunt: the reason, as for Back to last hunt (Caçar is not pressed)', /^Account 2: .*Ca\u00e7ar was not pressed/.test(go), go);
+  await p.evaluate(() => { window.__goAnswer = { ok: true }; });
   ok('the hunts the trainer cannot enter yet are not listed (trainer level 650: no Nv. 700 hunt), and there is no lock any more', v.levels.length > 5 && v.levels.every(l => l <= 650) && v.locks.length === 0, [v.levels, v.locks]);
   const xp1 = firstOf(v.rows, 'Other hunts').cells[5];
   await p.s(2, { vip: false }); await click(p, '#lvAcc button[data-n="4"]'); await click(p, '#lvAcc button[data-n="2"]'); v = await look(p);

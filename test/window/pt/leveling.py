@@ -15,6 +15,9 @@ EXACT = {
   'Team': 'Equipe',
   'Other Pokémon': 'Outros Pokémon',
   'Bestiary': 'Bestiário',
+  # the button of a row: go hunting there (1.1.1)
+  'Go hunt here: {name}': 'Caçar aqui: {name}',
+  'Going to the hunt: {name}': 'Indo para a hunt: {name}',
   # the day of the tipo do dia, with its arrows
   'Daily type': 'Tipo do dia', '(changes at {time})': '(muda às {time})', 'Today': 'Hoje', 'Tomorrow': 'Amanhã', 'Previous day': 'Dia anterior', 'Next day': 'Próximo dia', 'Back to today': 'Voltar para hoje',
   'Monday': 'Segunda', 'Tuesday': 'Terça', 'Wednesday': 'Quarta', 'Thursday': 'Quinta', 'Friday': 'Sexta', 'Saturday': 'Sábado', 'Sunday': 'Domingo',
