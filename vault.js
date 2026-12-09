@@ -63,9 +63,21 @@ async function decrypt(stored) {
   } catch (e) { stats.failed++; note(e); return null; }
 }
 
+// Linux: Chromium picks the secret store from the desktop's name (XDG_CURRENT_DESKTOP). It does not know tiling desktops (Hyprland, Sway, i3) and then
+// takes "basic_text", which is refused above. There main.js asks for the Secret Service (GNOME Keyring, KeePassXC...) before the app is ready. Without one,
+// encryption stays not available, so still no password is saved. KDE keeps its own choice (KWallet); a --password-store given by the user wins.
+function applyAtStart(app, platform = process.platform, env = process.env) {
+  try {
+    const keepChoice = platform !== 'linux' || !app || !app.commandLine || app.commandLine.hasSwitch('password-store') || /KDE/i.test(env.XDG_CURRENT_DESKTOP || '');
+    if (keepChoice) return false;
+    app.commandLine.appendSwitch('password-store', 'gnome-libsecret');
+    return true;
+  } catch (e) { return false; }
+}
+
 // for the Diagnostics: which functions are used, and what happened (counts only)
 function info() { return { api: stats.api || api(), available: stats.available, decrypted: stats.decrypted, migrated: stats.migrated, failed: stats.failed, lastError: stats.lastError }; }
 const migrated = () => { stats.migrated++; };
 
-module.exports = { available, encrypt, decrypt, info, migrated, PREFIX,
+module.exports = { available, encrypt, decrypt, info, migrated, applyAtStart, PREFIX,
   _set: s => { safeStorage = s; }, _reset: () => { stats.api = null; stats.available = null; stats.decrypted = stats.migrated = stats.failed = 0; stats.lastError = ''; } };

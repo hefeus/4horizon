@@ -9,6 +9,8 @@ if (!isMac && typeof app.setAppUserModelId === 'function') app.setAppUserModelId
 try { require('./gpu').applyAtStart(app); } catch (e) { /* the graphics card simply stays on */ }
 // lang-71: Settings › Streamer mode: the game screens keep moving behind other windows (Chromium's switches, also only before the app is ready)
 try { require('./streamer').applyAtStart(app); } catch (e) { /* the game screens simply rest in the background, as before */ }
+// Linux: the secret store for the saved passwords (see vault.js), also a switch that must come before the app is ready
+try { require('./vault').applyAtStart(app); } catch (e) { /* Chromium keeps its own choice */ }
 const path = require('path');
 
 const diag = require('./diag');

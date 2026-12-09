@@ -83,6 +83,20 @@ const use = s => { V._set(s); V._reset(); };
   const self = vv => { const r = Core.analyse({ main: { meta: {}, settings: { accounts: { saved: 2, withPassword: 2, autoLogin: true, encryption: true, vault: vv } } }, ui: {} }); return r.report; };
   ok('Diagnostics: the self-check says which functions keep the passwords, and how many moved to the new form', /password encryption: Electron’s new functions · 3 moved to the new form/.test(self({ api: 'async', migrated: 3, failed: 0 })));
   ok('...and when some could not be read, to type them again in Accounts', /password encryption: Electron’s old functions · 1 could not be read \(type them again in Accounts\)/.test(self({ api: 'sync', migrated: 0, failed: 1 })));
+  // ---- Linux: the secret store Chromium is asked for, before the app is ready (Hyprland, Sway, i3 are not known to Chromium: it would take basic_text)
+  const fakeApp = (given) => { const sw = []; return { sw, commandLine: { hasSwitch: n => n === 'password-store' && !!given, appendSwitch: (a, b) => sw.push(a + '=' + b) } }; };
+  let a = fakeApp();
+  ok('Linux on Hyprland: the Secret Service is asked for (--password-store=gnome-libsecret)', V.applyAtStart(a, 'linux', { XDG_CURRENT_DESKTOP: 'Hyprland' }) === true && a.sw.join() === 'password-store=gnome-libsecret', a.sw);
+  a = fakeApp();
+  ok('...also with no desktop name at all (sway, i3 started by hand)', V.applyAtStart(a, 'linux', {}) === true && a.sw.join() === 'password-store=gnome-libsecret', a.sw);
+  a = fakeApp();
+  ok('...KDE keeps its own choice (KWallet), so the passwords saved there stay readable', V.applyAtStart(a, 'linux', { XDG_CURRENT_DESKTOP: 'KDE' }) === false && a.sw.length === 0, a.sw);
+  a = fakeApp(true);
+  ok('...a --password-store given by the user wins', V.applyAtStart(a, 'linux', { XDG_CURRENT_DESKTOP: 'Hyprland' }) === false && a.sw.length === 0, a.sw);
+  a = fakeApp();
+  ok('...and Windows and macOS are not touched', V.applyAtStart(a, 'win32', {}) === false && V.applyAtStart(a, 'darwin', {}) === false && a.sw.length === 0, a.sw);
+  ok('...an app without commandLine does not throw', V.applyAtStart({}, 'linux', {}) === false);
+  ok('main.js asks vault.js for it before the app is ready (next to the GPU and streamer switches)', /require\('\.\/vault'\)\.applyAtStart\(app\)/.test(fs.readFileSync('main.js', 'utf8').split('app.whenReady')[0]));
   try { fs.unlinkSync(file); } catch (e) {}
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });
