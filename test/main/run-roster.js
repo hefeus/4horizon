@@ -42,7 +42,7 @@ g = R.get(2);
 ok('the kill: the Pokémon\u2019s XP, its bonuses (numbers only), the tipo do dia flag, the species killed', g.kill && g.kill.xp === 4200 && JSON.stringify(g.kill.bonus) === '{"vip":0.5,"boost":0.5,"guild":0.1}' && g.kill.typeDay === true && g.kill.at === 7 && g.kill.speciesId === 387, g.kill);
 ok('...the Pokédex: the kills of each species from the ready message, one more for each kill read, and the game\u2019s own Pokédex XP bonus of the species killed (bestiary)', g.dex['387'] === 75001 && g.dex['388'] === 12 && g.bestiary['387'] === 0.1, [g.dex, g.bestiary]);
 const inf = R.info().find(x => x.n === 2);
-ok('the report: counts, and the KINDS of the kill\u2019s XP fields (never their values)', inf.pokemon === 6 && inf.team === 3 && inf.withGrowth === 6 && inf.withTms === 1 && inf.active && inf.killsRead === 1 && inf.killShape.xp.pokemon === 'whole(4 digits)' && inf.killShape.xpBonus.pokemon.vip === 'decimal(1 digits)' && inf.killShape.xpBonus.pokemon.name === 'text' && inf.killShape.bestiary === 'decimal(1 digits)' && inf.killShape.speciesId === 'whole(3 digits)' && !JSON.stringify(inf).includes('4200'), inf);
+ok('the report: counts, and the KINDS of the kill\u2019s XP fields (their values only in the check, lang-82)', inf.pokemon === 6 && inf.team === 3 && inf.withGrowth === 6 && inf.withTms === 1 && inf.active && inf.killsRead === 1 && inf.killShape.xp.pokemon === 'whole(4 digits)' && inf.killShape.xpBonus.pokemon.vip === 'decimal(1 digits)' && inf.killShape.xpBonus.pokemon.name === 'text' && inf.killShape.bestiary === 'decimal(1 digits)' && inf.killShape.speciesId === 'whole(3 digits)' && !JSON.stringify(Object.assign({}, inf, { check: null })).includes('4200'), inf);          // (lang-82, owner: only the check lines carry game numbers)
 ok('...and of the Pokédex of the ready message: how many species, the kinds of one entry', inf.dexShape && inf.dexShape.entries === 2 && inf.dexShape.entry.kills === 'whole(5 digits)' && inf.dexShape.entry.stars === 'whole(1 digits)' && !JSON.stringify(inf).includes('75000'), inf.dexShape);
 // the window asks
 R.init();
@@ -61,6 +61,40 @@ R.handle(6, 'party-leave', {}); R.handle(6, 'hunt-session', sess(0, 100, 'bug-1'
 R.handle(6, 'character', { character: { goldenAmuletUntil: Date.now() + 864e5 } }); R.handle(6, 'hunt-session', sess(383 * 1.2 * 100, 100));
 ok('...with the Golden Amulet on: its +20% is expected (460 a kill: inside), and it says so', R.info().find(x => x.n === 6).coins.state === 'inside the game\u2019s range (Golden Amulet on: +20%)', R.info().find(x => x.n === 6).coins);
 R.handle(6, 'hunt-session', { session: { huntId: 'turtwig', kills: 100 } }); ok('...a session without coins says so', R.info().find(x => x.n === 6).coins.state === 'the session sends no coins' && !JSON.stringify(R.info()).includes('38300'));
+// lang-81, the Leveling tool's walk: the speed boosts of the character (item, event, craft), and the time of the session spent under each set of them
+R.handle(8, 'character', { character: { speedBoostUntil: 5, eventSpeedBoostUntil: null, craftSpeedUntil: 1e15 } });
+R.handle(8, 'hunt-session', { session: { huntId: 'nuzleaf', kills: 0, elapsedMs: 0, startedAt: 1 } }, 1000);
+R.handle(8, 'hunt-session', { session: { huntId: 'nuzleaf', kills: 10, elapsedMs: 3000, startedAt: 1 } }, 4000);
+R.handle(8, 'hunt-session', { session: { huntId: 'nuzleaf', kills: 20, elapsedMs: 9000, startedAt: 1 } }, 10000);
+let gs = R.get(8);
+ok('the session for the walk: its hunt, kills, time and party; the time spent under each set of speed boosts (item until 5 s; craft all along)', gs.session.huntId === 'nuzleaf' && gs.session.kills === 20 && gs.session.elapsedMs === 9000 && gs.session.party === 1 &&
+  gs.session.speedTime['craft+item'] === 3000 && gs.session.speedTime.craft === 6000, gs.session);
+ok('...the boosts on now (seconds or milliseconds from the game both read as times)', JSON.stringify(gs.speedNow) === '["craft"]', gs.speedNow);
+R.handle(8, 'hunt-session', { session: { huntId: 'nuzleaf', kills: 1, elapsedMs: 100, startedAt: 2 } }, 11000);
+ok('...a new session starts its times again', JSON.stringify(R.get(8).session.speedTime) === '{}', R.get(8).session);
+R.handle(8, 'ready', { type: 'ready', character: { activePokemonId: 'g1' }, pokemon: [mon('g1', 472, 534, 1)] });
+ok('...and the Pokémon hunting, whole (the tool works out its fight)', R.get(8).activeMon.id === 'g1' && R.get(8).activeMon.level === 534, R.get(8).activeMon);
+
+// lang-81, the measured fight: only this account's own hits ("active") on wild it alone fought; hits a kill, time between its hits, kill to its next first hit, HP, moves
+R.handle(9, 'ready', { type: 'ready', character: { activePokemonId: 'gl' }, pokemon: [mon('gl', 472, 535, 1)] });
+R.handle(9, 'hunt-session', { session: { huntId: 'cacturne', kills: 0, elapsedMs: 0, startedAt: 5 } }, 0);
+const H = (from, to, amount, hp, t, move) => R.fight(9, 'hit', { type: 'hit', from: from, to: to, moveId: move || 'acrobatics', moveType: 'FLYING', ranged: false, amount: amount, eff: 2.5, crit: false, targetHp: hp }, t);
+const K = (slot, t, sp) => R.fight(9, 'kill', { type: 'kill', slot: slot, speciesId: sp || 332 }, t);
+H('active', 1, 900, 0, 1000); K(1, 1000);                       // a one-hit kill (HP 900)
+H(1, 'active', 50, 4000, 2000);                                   // the wild hits us: not ours
+H('active', 2, 600, 300, 4500); H('active', 2, 300, 0, 5800, 'crunch'); K(2, 5800);          // 2 hits, 1.3 s apart; first hit 3.5 s after our kill
+H({ ally: 'x' }, 3, 400, 500, 6000); H('active', 3, 500, 0, 7000); K(3, 7000);              // shared with another player: not counted
+H({ ally: 'x' }, 4, 900, 0, 7200); K(4, 7200);                   // another player's kill: not counted
+H('active', 5, 900, 0, 10800); K(5, 10800, 331);
+let fl = R.get(9).fights[0];
+ok('the measured fight: 3 kills of its own (not the shared one, not another player\u2019s), 4 hits: on Cacturne with this Pokémon', fl.hunt === 'cacturne' && fl.pokemon === 'gl' && fl.level === 535 && fl.kills === 3 && fl.hits === 4, fl);
+ok('...the time between two of its hits on one wild (1.3 s), from its kill to its next first hit (3.5 s; not on a wild someone else hit first, not after a kill that was not ours)', fl.intervalMs === 1300 && fl.engageMs === 3500 && fl.engageN === 1, [fl.intervalMs, fl.engageMs, fl.engageN]);
+ok('...each species: kills, hits, the HP it had (damage + HP left after the first hit; lang-82: not from a one-hit kill, whose damage can go past the HP)', fl.species[332].kills === 2 && fl.species[332].hits === 3 && fl.species[332].hp === 900 && fl.species[332].hpN === 1 && fl.species[331].kills === 1 && fl.species[331].hpN === 0, fl.species);
+ok('...each move: how often, its average damage (every hit of its own)', fl.moves.acrobatics.n === 4 && Math.round(fl.moves.acrobatics.dmg) === 725 && fl.moves.crunch.n === 1 && fl.moves.crunch.dmg === 300, fl.moves);
+const di = R.info().find(x => x.n === 9);
+ok('Diagnostics: the fight in counts and averages, the shape of a hit message', di.fights[0].kills === 3 && di.fights[0].hitsPerKill === 1.33 && di.hitShape.from === 'string' && di.hitShape.to === 'number', di);
+ok('...(lang-82) each move\u2019s average damage, crit share and type multiplier, and each wild species\u2019 HP (median), for the check of the damage model', di.fights[0].damage.some(x => /^acrobatics 725 \(4 hits, crit 0%/.test(x)) && di.fights[0].hp.some(x => x === '332: 900 HP (1)'), di.fights[0]);
+
 // through the reader
 console.log = (() => { const real = console.log; return function () { if (!/^Account \d/.test(String(arguments[0]))) real.apply(console, arguments); }; })();          // (the reader's own log lines)
 const W = require('./ws-reader');
@@ -72,5 +106,17 @@ for (let i = 0; i < 500; i++) feed('{"type":"kill","xp":{"pokemon":' + (3000 + i
 JSON.parse = orig;
 const g1 = R.get(1);
 ok('the reader: the roster comes from the ready message, the active one too', g1.pokemon.length === 2 && g1.activeId === 'z', g1);
-ok('...500 kills in a row: at most 3 opened (the Diagnostics sample, which the tool shares), the first one is kept', parses.length <= 3 && g1.kill && g1.kill.xp === 3000 && g1.kill.bonus.vip === 0.5, [parses.length, g1.kill]);
+ok('...500 kills in a row: each opened once (lang-81: every kill feeds the measured fight; one parse serves the Diagnostics sample, the XP read and the fight); the XP of the first is kept (one read every 5 s)', parses.length === 500 && g1.kill && g1.kill.xp === 3000 && g1.kill.bonus.vip === 0.5, [parses.length, g1.kill]);
+// lang-82: the Leveling check for the Diagnostics report: the session, the Pokémon hunting, the latest kill's XP with its parts (gym too), the tool's numbers
+R.handle(2, 'hunt-session', { session: { huntId: 'turtwig', kills: 120, elapsedMs: 600000, gold: 1 } });
+R.kill(2, { type: 'kill', speciesId: 387, bestiary: 0.04, gym: 0.01, xp: { pokemon: 5000, trainer: 1 }, xpBonus: { pokemon: { vip: 0.5 }, trainer: {} }, typeDay: false });
+const act2 = String(R._state[2].activeId);
+electron._handlers['roster:predict']({ sender: electron._WINDOW }, 2, { hunt: 'turtwig', pokemon: act2, level: 100, killsH: 700, hpk: 1.5, xpKill: 5000, xph: 3500000, sim: true, speed: 0 });
+electron._handlers['roster:predict']({ sender: { id: 'panel' } }, 2, { hunt: 'nope', pokemon: act2 });
+const ck = R.info().find(x => x.n === 2).check;
+ok('the check: the session (10 min, 120 kills = 720 kills/h), the Pokémon hunting, the latest kill with its hunt, bestiary and gym, the tool’s numbers (only from the app’s own window)',
+  ck.session.minutes === 10 && ck.session.killsH === 720 && ck.pokemon && String(ck.pokemon.id) === act2 && ck.kill.xp === 5000 && ck.kill.gym === 0.01 && ck.kill.bestiary === 0.04 && ck.kill.hunt === 'turtwig' &&
+  ck.predict && ck.predict.killsH === 700 && ck.predict.sim === true && ck.predict.hunt === 'turtwig', ck);
+R.predict(2, { hunt: 'turtwig', pokemon: 'someone-else', killsH: 1 });
+ok('...the tool’s numbers for another Pokémon than the one hunting are not shown', R.info().find(x => x.n === 2).check.predict === null);
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

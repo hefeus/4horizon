@@ -539,13 +539,23 @@
     if (main && main.roster !== undefined) {          // lang-79: the Leveling tool: the Pokémon of each account, and the KINDS of the fields it reads (never their values)
       const RO = Array.isArray(main.roster) ? main.roster : [], num = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : 0);
       const kinds = o => (o === null || o === undefined) ? 'not sent' : (typeof o === 'object' ? '{' + Object.keys(o).slice(0, 16).map(k => String(k).slice(0, 24) + ': ' + kinds(o[k])).join(', ') + '}' : String(o).slice(0, 30));
-      P('LEVELING TOOL (every Pok\u00e9mon of each account from the game\u2019s messages, and the KINDS of the fields of a kill and of the Pok\u00e9dex it reads; counts and kinds only)');
+      P('LEVELING TOOL (every Pok\u00e9mon of each account from the game\u2019s messages, and the KINDS of the fields of a kill and of the Pok\u00e9dex it reads; counts and kinds only, and lang-82: the check lines, with game numbers)');
       if (!RO.length) P('  no account seen yet');
       RO.slice(0, 4).forEach(x => {
         P('  ' + lab(x.n) + ': ' + num(x.pokemon) + ' Pok\u00e9mon (' + num(x.team) + ' in the team; ' + num(x.withGrowth) + ' with IVs, ' + num(x.withQuality) + ' with quality, ' + num(x.withTms) + ' with TMs) \u00b7 active one ' + (x.active ? 'known' : 'NOT known') + ' \u00b7 roster ' + (typeof x.readyAgeSec === 'number' ? ago(x.readyAgeSec) : 'not received') + ' \u00b7 kills read ' + num(x.killsRead));
-        if (x.killShape) P('      kill: xp ' + kinds(x.killShape.xp) + ' \u00b7 xpBonus ' + kinds(x.killShape.xpBonus) + ' \u00b7 typeDay ' + kinds(x.killShape.typeDay) + ' \u00b7 speciesId ' + kinds(x.killShape.speciesId) + ' \u00b7 bestiary ' + kinds(x.killShape.bestiary));
+        if (x.killShape) P('      kill: xp ' + kinds(x.killShape.xp) + ' \u00b7 xpBonus ' + kinds(x.killShape.xpBonus) + ' \u00b7 typeDay ' + kinds(x.killShape.typeDay) + ' \u00b7 speciesId ' + kinds(x.killShape.speciesId) + ' \u00b7 bestiary ' + kinds(x.killShape.bestiary) + ' \u00b7 gym ' + kinds(x.killShape.gym));
         if (x.dexShape) P('      Pok\u00e9dex: ' + num(x.dexShape.entries) + ' species \u00b7 one entry: ' + kinds(x.dexShape.entry));
         if (x.coins) P('      coins a kill of the hunt ' + String(x.coins.hunt).slice(0, 40) + ': ' + String(x.coins.state).slice(0, 60));          // (the Gold mode counts the middle of the game\u2019s range)
+        (Array.isArray(x.fights) ? x.fights : []).forEach(F => P('      fight measured on ' + String(F.hunt).slice(0, 40) + ': ' + num(F.kills) + ' kills of its own, ' + (F.hitsPerKill === null ? '?' : F.hitsPerKill) + ' hits a kill · attack every ' + (typeof F.intervalMs === 'number' ? (F.intervalMs / 1000).toFixed(2) + ' s' : '?') + ' · first hit ' + (typeof F.engageMs === 'number' ? (F.engageMs / 1000).toFixed(2) + ' s' : '?') + ' after its kill · wild HP known for ' + num(F.hpKnown) + ' of ' + num(F.species) + ' species · moves: ' + (F.moves || []).map(s => String(s).slice(0, 50)).join(', ') +
+          (Array.isArray(F.damage) && F.damage.length ? '\n        damage a hit: ' + F.damage.map(s => String(s).slice(0, 70)).join(', ') : '') + (Array.isArray(F.hp) && F.hp.length ? '\n        wild HP: ' + F.hp.map(s => String(s).slice(0, 40)).join(', ') : '')));          // lang-81: the Leveling tool's measured fight (its own hits only)
+        if (x.check) {          // lang-82: the Leveling check: the session, the Pok\u00e9mon hunting, the latest kill's XP and its parts, the tool's own prediction (game numbers, no names)
+          const C = x.check, J = o => { try { return JSON.stringify(o).slice(0, 400); } catch (e) { return '?'; } };
+          if (C.session) P('      check · session: ' + String(C.session.hunt).slice(0, 40) + ', ' + C.session.minutes + ' min, ' + C.session.kills + ' kills, ' + C.session.killsH + ' kills/h, party ' + C.session.party + ' · speed boosts: ' + (C.session.speed.join(', ') || 'none recorded yet'));
+          if (C.pokemon) P('      check · hunting: ' + J(C.pokemon));
+          if (C.kill) P('      check · latest kill: ' + J(C.kill));
+          P('      check · the tool: ' + (C.predict ? J(C.predict) : 'not shown for this hunt and Pok\u00e9mon yet (open Leveling on this account)'));
+        }
+        if (x.hitShape) P('      a hit message: from ' + String(x.hitShape.from).slice(0, 10) + ', to ' + String(x.hitShape.to).slice(0, 10) + ', amount ' + String(x.hitShape.amount).slice(0, 10) + ', targetHp ' + String(x.hitShape.targetHp).slice(0, 10));
       });
       P();
     }

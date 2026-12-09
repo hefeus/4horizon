@@ -8,6 +8,7 @@
 <script src="i18n-pt.js"></script>
 <script src="theme.js"></script>
 <script src="diag-core.js"></script>
+<script src="field-sim.js"></script>          <!-- lang-82: the hunt simulation of the Leveling tool -->
 <script src="leveling.js"></script>
 <style>
   body { display: flex; flex-direction: column; overflow: hidden;
@@ -356,8 +357,8 @@
   #levelBox .sw > input[type=checkbox]:checked::after { left: 18px; background: #fff; }
   #levelBox .sw > input[type=checkbox]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   #levelBox .lvdim { color: var(--dim); font-size: 12px; }
-  #lvBonus { margin-bottom: 4px; }
-  #lvOut { overflow-y: auto; min-height: 60px; flex: 0 1 auto; margin: 4px -4px 0; padding: 0 4px; }
+  #lvBonus { margin-bottom: 2px; } #lvWalk { margin-bottom: 4px; } .lvest { opacity: .6; margin-right: 2px; }
+  #lvOut { overflow-y: auto; overflow-x: auto; min-height: 60px; flex: 0 1 auto; margin: 4px -4px 0; padding: 0 4px; }
   #lvOut table { width: 100%; border-collapse: collapse; font-size: 12px; }
   #lvOut th { text-align: left; font-size: 10px; letter-spacing: .1em; color: var(--dim); font-weight: 700; padding: 6px; border-bottom: 1px solid var(--line); white-space: nowrap; text-transform: uppercase; position: sticky; top: 0; background: #111a34; }
   #lvOut td { padding: 6px; border-bottom: 0; white-space: nowrap; }
@@ -365,7 +366,7 @@
      full until the last column (the blue XP), then it fades (owner) */
   #lvOut tbody tr { background: linear-gradient(90deg, rgba(227, 192, 107, .38), rgba(227, 192, 107, .38) 86%, rgba(227, 192, 107, 0)) left bottom / 100% 1px no-repeat; }
   #lvOut .n { text-align: right; font-variant-numeric: tabular-nums; }
-  #lvOut td.hn { white-space: normal; min-width: 0; }
+  #lvOut td.hn { white-space: nowrap; min-width: 0; }          /* lang-82 (owner): one line a hunt; the box scrolls sideways when the columns need it */
   #lvOut tr.sec td { color: var(--gold); font-family: var(--serif); font-weight: 700; letter-spacing: .08em; font-size: 11px; padding-top: 12px; text-transform: uppercase; }
   #lvOut tr.now td { background: rgba(227, 192, 107, .08); }
   #lvOut .xp { color: var(--blue); font-weight: 600; }
@@ -497,7 +498,7 @@
 
   <!-- lang-79: the Leveling tool (the button beside Analyzer): over the game screens, without darkening them -->
   <div id="levelBox" class="hidden" role="dialog" aria-labelledby="lvTitle">
-    <div class="lvhead"><h2 id="lvTitle">Leveling</h2><span class="lvsub" title="An estimate from a model of the game's combat (solo, Pokémon XP only, the trainer level and fainting left out). Hunts within about 5% of each other are a tie: try them with the Hunt Analyzer.">The best hunts for a Pokémon's XP</span><button id="lvClose" class="lvx" title="Close (Esc)" aria-label="Close">&#10005;</button></div>
+    <div class="lvhead"><h2 id="lvTitle">Leveling</h2><span class="lvsub" title="An estimate from a model of the game's combat (solo, Pokémon XP only, the trainer level and fainting left out). Hunts within about 5% of each other are a tie: try them with the Hunt Analyzer.">The best hunts for a Pokémon's XP</span><button id="lvReset" class="lvx" title="Reset this account: XP, no item, the ball it uses, the Pokémon hunting at its own level, today (the other accounts are not changed)" aria-label="Reset this account">&#8634;</button><button id="lvClose" class="lvx" title="Close (Esc)" aria-label="Close">&#10005;</button></div>
     <div id="lvCard" class="hidden" data-no-i18n></div>
     <div id="lvAcc"></div>
     <div class="lvrow">
@@ -519,6 +520,7 @@
       <span id="lvDay" class="lvdim" data-no-i18n></span>
     </div>
     <div id="lvBonus" class="lvdim" data-no-i18n></div>
+    <div id="lvWalk" class="lvdim" data-no-i18n></div>          <!-- lang-82: the simulation of the hunts on their maps (and the speed boosts) -->
     <div id="lvOut" data-no-i18n></div>
   </div>
 
@@ -754,6 +756,7 @@
       if (dash.contentWindow) dash.contentWindow.postMessage({ type: 'layout', summary: ui.panel, main: ui.simple || eco.on, panels: PANELS }, '*');
     }
     function applyUI() {
+      if (window.__lvFollow) window.__lvFollow();          // lang-82: Leveling follows the expanded screen while it is open
       document.body.classList.toggle('simple', ui.simple || eco.on);                 // economy mode shows the Overview, as Simple does (without changing your Simple choice)
       document.body.classList.toggle('panelonly', !(ui.simple || eco.on) && ui.panel);
       document.getElementById('btnSimple').classList.toggle('on', ui.simple);
@@ -1547,6 +1550,11 @@
     const lvBox = document.getElementById('levelBox');
     const lv = { n: null, id: null, level: null, find: '', roster: null, key: null, model: null, loading: null, timer: null, lastMon: null, item: null, dayOff: 0, sort: store.get('lvSort', 'xp') === 'item' ? 'item' : 'xp',
       goal: store.get('lvGoal', 'xp') === 'gold' ? 'gold' : 'xp', ball: null };          // (goal: Best XP or Gold, and the ball of the Gold mode: kept)
+    // lang-82 (owner): each account keeps its own view: XP or Gold, the item and its sort, the ball picked in Gold mode (the Pok\u00e9mon, the level field
+    // and the day arrows are not kept: it opens on the Pok\u00e9mon hunting, at its level, today). An account never opened yet starts as the last setting of all.
+    const lvView = () => store.get('lvView', {});
+    function lvViewSave() { if (!lv.n) return; const v = lvView(); v[lv.n] = { goal: lv.goal, item: lv.item || null, sort: lv.sort, ball: lv.ball || null }; store.set('lvView', v); store.set('lvGoal', lv.goal); store.set('lvSort', lv.sort); }
+    function lvViewLoad(n) { const v = lvView()[n]; if (!v) { lv.item = null; return; } lv.goal = v.goal === 'gold' ? 'gold' : 'xp'; lv.item = typeof v.item === 'string' ? v.item : null; lv.sort = v.sort === 'item' ? 'item' : 'xp'; lv.ball = typeof v.ball === 'string' ? v.ball : null; }
     const lvOpenNow = () => !lvBox.classList.contains('hidden');
     // every write to the table goes through here, so that the next table is always drawn (it is only skipped when it is the very one on screen: a reopened box once kept "Loading…")
     const lvOutSet = html => { const o = document.getElementById('lvOut'); o.dataset.html = html; o.innerHTML = html; };
@@ -1571,11 +1579,11 @@
       if (key === lv.key) return false;
       lv.key = key; lv.roster = r; return true;
     }
-    function lvSetAccount(n) { lv.n = n; lv.id = null; lv.level = null; lv.ball = null; lv.key = null; lv.roster = null; lv.find = ''; document.getElementById('lvFind').value = ''; }
+    function lvSetAccount(n) { lv.n = n; lv.id = null; lv.level = null; lv.ball = null; lv.key = null; lv.roster = null; lv.find = ''; lv.dayOff = 0; document.getElementById('lvFind').value = ''; lvViewLoad(n); }
     async function lvOpen() {
       lvBox.classList.remove('hidden');
       const b = document.getElementById('btnLevel'); b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
-      lvSetAccount(lvDefaultAccount()); lv.item = null; lv.dayOff = 0; lvItemPop(false);
+      lvSetAccount(lvDefaultAccount()); lvItemPop(false);
       lvOutSet('<div class="msg">' + esc(t('Loading…')) + '</div>');
       lvAccounts();
       const D = await lvData();
@@ -1634,13 +1642,38 @@
       el.classList.toggle('shiny', !!mon.shiny); el.classList.remove('hidden');
       if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
     }
+    // lang-82: the hunt simulations (field-sim.js) in a worker, one at a time, for the Pok\u00e9mon on screen; the results are kept until it changes
+    // (species, level, stats, moves, speed boosts). Without a worker (or if it fails) the tool keeps the quick estimates.
+    const lvSim = { key: null, res: {}, queue: [], busy: null, worker: null, broken: false, off: false, make: null, sent: {},
+      done() { const o = {}; Object.keys(this.res).forEach(k => { if (this.res[k]) o[k] = this.res[k]; }); return o; },
+      want(ids) { if (this.off) return; ids.forEach(id => { if (!(id in this.res) && this.queue.indexOf(id) < 0 && this.busy !== id) this.queue.push(id); }); this.pump(); },
+      pump() {
+        if (this.busy || !this.queue.length || this.broken || !this.make) return;
+        if (!this.worker) {
+          try { const src = 'var FS = ' + window.FIELD_SIM_SRC + ';\nonmessage = function (e) { var r = null; try { r = FS.runInput(e.data.input); } catch (err) { r = null; } postMessage({ key: e.data.key, id: e.data.id, r: r }); };';
+            this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+            this.worker.onmessage = e => { const d = e.data; if (d.key === this.key) { this.res[d.id] = d.r && d.r.killsH > 0 ? d.r : null; } this.busy = null; this.pump(); if (d.key === this.key && lvOpenNow() && !this.paint) this.paint = setTimeout(() => { this.paint = null; lvRender(); }, this.queue.length ? 600 : 0); };          // (at most one redraw every 0.6 s while it runs, and one at the end)
+            this.worker.onerror = () => { this.broken = true; this.busy = null; if (lvOpenNow()) lvRender(); };
+          } catch (e) { this.broken = true; return; }
+        }
+        const id = this.queue.shift(), input = this.make(id);
+        if (!input) { this.res[id] = null; this.pump(); return; }
+        this.busy = id; this.worker.postMessage({ key: this.key, id: id, input: input });
+      } };
+    function lvSimFor(M, spec, boost) {
+      lvSim.off = !!window.__lvNoSim; if (lvSim.off) return;          // (the tests turn the simulation off where they compare the table with the quick estimate)
+      if (!window.FIELD_SIM_SRC || typeof Worker === 'undefined') { lvSim.broken = true; return; }
+      const me = M.pokemon(spec), key = me ? JSON.stringify([me.id, me.L, me.o, me.moves.map(m => m.id + ':' + m.power), boost]) : null;
+      if (key !== lvSim.key) { lvSim.key = key; lvSim.res = {}; lvSim.queue = []; }
+      lvSim.make = id => (me ? M.simInput(me, id, { speedBonus: boost }) : null);
+    }
     function lvRender() {
       if (!lvOpenNow() || !lv.model) return;
       lvAccounts();
       const M = lv.model, out = document.getElementById('lvOut'), r = lv.roster, list = (r && Array.isArray(r.pokemon)) ? r.pokemon : [], live = liveState[lv.n] || {};
       const say = (el, html) => { const e = document.getElementById(el); if (e.innerHTML !== html) e.innerHTML = html; };
       if (!list.length) {
-        lvFill([], null, 0); lvGoalShow(); lvCard(null); say('lvBonus', ''); say('lvDay', '');
+        lvFill([], null, 0); lvItemShow(null); lvGoalShow(); lvCard(null); say('lvBonus', ''); say('lvWalk', ''); say('lvDay', '');
         lvOutSet('<div class="msg">' + esc(api.rosterGet ? t('No Pokémon from this account yet. The game sends them when it logs in: log it in (or reload its screen) and they come.') : t('The Leveling tool needs a newer 4horizon.')) + '</div>');
         return;
       }
@@ -1670,17 +1703,46 @@
       const onlyText = (onlySp !== null && onlyShare > 0) ? Object.keys(bonus.only).filter(k => pv(bonus.only[k]) > 0).map(k => t('{name} +{p}% ({species} only)', { name: BONUS_NAME[k] || k, p: pct(bonus.only[k]), species: spName(onlySp) })) : [];
       const parts = (bonus.vip > 0 ? [t('VIP +{p}%', { p: pct(bonus.vip) })] : []).concat(named, onlyText);
       // the Pokédex stars of each species (+2% XP a star, on that species only): the game's own share when a kill of it was read (bestiary), otherwise from its kills
-      const dexK = (r && r.dex) || {}, best = (r && r.bestiary) || {}, spBonus = {}, starsOf = {};
+      // lang-82: the bestiary and the gym are each their own step of a kill's XP (leveling.js), Prey is added to the shared bonuses on its species
+      const dexK = (r && r.dex) || {}, best = (r && r.bestiary) || {}, spBonus = {}, dexBonus = {}, starsOf = {};
       Object.keys(dexK).forEach(id => { starsOf[id] = M.dexStars(dexK[id]); });
-      new Set(Object.keys(dexK).concat(Object.keys(best))).forEach(id => { const sh = typeof best[id] === 'number' ? best[id] : M.dexShare(dexK[id]); if (sh > 0) spBonus[id] = sh; });
+      new Set(Object.keys(dexK).concat(Object.keys(best))).forEach(id => { const sh = typeof best[id] === 'number' ? best[id] : M.dexShare(dexK[id]); if (sh > 0) dexBonus[id] = sh; });
       if (onlyText.length) spBonus[onlySp] = (spBonus[onlySp] || 0) + onlyShare;
       if (Object.keys(dexK).length) parts.push(t('Bestiary'));          // (the Pok\u00e9dex stars, on their own hunts: the game calls them Besti\u00e1rio)
+      // lang-82: the gym badges' bonus, as the kills of each species said it; a species not killed yet gets the one of a species of the same single type,
+      // or, when every species read had the same bonus, that one
+      const gymK = (r && r.gym) || {}, gymBonus = {}, gymType = {}, gymVals = Object.keys(gymK).map(id => gymK[id]);
+      Object.keys(gymK).forEach(id => { const sp = HUNT_DATA.species[id]; if (sp && sp.t.length === 1) gymType[sp.t[0]] = gymK[id]; });
+      const gymAll = gymVals.length && gymVals.every(v => v === gymVals[0]) ? gymVals[0] : null;
+      HUNT_DATA.hunts.forEach(h => h.ids.forEach(id => { if (gymBonus[id] !== undefined) return; const sp = HUNT_DATA.species[id], k = String(id);
+        const v = typeof gymK[k] === 'number' ? gymK[k] : (sp ? Math.max.apply(null, [-1].concat(sp.t.map(x => typeof gymType[x] === 'number' ? gymType[x] : -1))) : -1);
+        const g = v >= 0 ? v : gymAll; if (g > 0) gymBonus[id] = g; }));
+      const gymMax = Math.max.apply(null, [0].concat(gymVals));
+      if (gymMax > 0) parts.push(t('Gym +{p}%', { p: pct(gymMax) }));
+      // lang-82: the latest kill's XP against the formula (the base of its hunt, then the bonuses in the game's order): they should match
+      const kl = r.kill, kHunt = r.session && HUNT_DATA.hunts.find(h => h.id === r.session.huntId), xpCheck = kl && typeof kl.xp === 'number' && kl.xp > 0 && kHunt && kHunt.ids.indexOf(kl.speciesId) >= 0 ?
+        M.xpOfKill(M.xpFor((HUNT_DATA.species[kl.speciesId] || {}).h || kHunt.level), bonus.total + (onlySp === kl.speciesId ? onlyShare : 0), kl.typeDay ? M.dailyBonus : 0, kl.bestiary || 0, kl.gym || 0) : null;
       document.getElementById('lvBonus').title = t('The XP bonuses of the Pokémon that the game listed on this account\u2019s latest kill.');
-      say('lvBonus', esc(t('XP bonus: +{p}%', { p: pct(bonus.total - 1) }) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + ' \u00b7 ' + (bonus.read ? t('read from the latest kill') : t('no kill read yet: the other bonuses are not known'))) +
+      say('lvBonus', esc(t('XP bonus: +{p}%', { p: pct(bonus.total - 1) }) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + ' \u00b7 ' + (bonus.read ? t('read from the latest kill') : t('no kill read yet: the other bonuses are not known')) +
+        (xpCheck !== null ? ' \u00b7 ' + t('latest kill: {real} XP (formula {calc})', { real: I18N.int(kl.xp), calc: I18N.int(xpCheck) }) : '')) +
         (!mon.growth || typeof mon.quality !== 'number' ? '<br><span class="lvwarn">' + esc(t('The game did not send the IVs or the quality of this Pokémon: they count as 0 and \u00d71.')) + '</span>' : ''));
+      // lang-82: every hunt shown is simulated on its own map (field-sim.js, in a worker, one simulated hour each, then kept until the Pok\u00e9mon changes);
+      // until its turn comes, a hunt shows the quick estimate (marked \u2248). Speed boosts (walking only) count in both.
+      const boostNow = M.speedOf(r.speedNow), walkMs = LEVELING.WALK_MS / (1 + boostNow), spec = { speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms };
+      lvSimFor(M, spec, boostNow);
       let res = null;
-      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
+      try { res = M.rank({ speciesId: mon.speciesId, level: L, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms }, { walk: walkMs, daily: dailyOn ? dayTypes : null, bonus: bonus.total, speciesBonus: spBonus, dex: dexBonus, gym: gymBonus, sim: lvSim.done(), item: lv.item, sort: lv.sort, goal: lv.goal, ball: lvBallOf(live) === 'none' ? null : lvBallOf(live), catchOnly: lvCatchOnly(live), coinBonus: lvAmulet(live), maxUnlock: typeof live.level === 'number' ? live.level : undefined }); } catch (e) { uiNote('leveling: ' + (e && e.message)); }          // (maxUnlock: the hunts the trainer cannot enter yet are not listed)
       lvItemShow(res); lvGoalShow(); lvCard(mon, L, res);
+      if (res) lvSim.want(res.daily.concat(res.other).filter(h => h.reach !== false).map(h => h.id));
+      // lang-82: the tool's numbers for the hunt this account is on, with the Pok\u00e9mon hunting at its own level, go to the Diagnostics report (the check)
+      { const cur = res && live.huntId && String(lv.id) === String(r.activeId) && !lv.level ? res.rows.find(h => h.id === live.huntId) : null;
+        if (cur && cur.reach !== false) lvSim.want([cur.id]);          // (the hunt it is on is simulated too, even when it is not in the lists)
+        if (cur && api.rosterPredict) { const p = { hunt: cur.id, pokemon: String(mon.id), level: L, killsH: cur.killsH, hpk: cur.hpk, xpKill: cur.gain, xph: Math.round(cur.xph), sim: !!cur.sim, speed: boostNow }, j = JSON.stringify(p);
+          if (lvSim.sent[lv.n] !== j) { lvSim.sent[lv.n] = j; api.rosterPredict(lv.n, p).catch(() => {}); } } }
+      { const shown = res ? res.daily.concat(res.other).filter(h => h.reach !== false) : [], done = shown.filter(h => h.sim || h.id in lvSim.res).length;
+        say('lvWalk', esc((lvSim.off ? '' : lvSim.broken ? t('The simulation could not start: the numbers are quick estimates') : done < shown.length ? t('Simulating each hunt on its map: {done} of {n}', { done: done, n: shown.length }) : t('Each hunt simulated on its own map')) +
+          (boostNow > 0 ? ' \u00b7 ' + t('speed boosts +{p}%', { p: Math.round(boostNow * 100) }) : '')));
+        document.getElementById('lvWalk').title = t('Kills an hour come from a simulation of the hunt as the game plays it: its map, the 8 wild Pok\u00e9mon, the walk, the moves\u2019 range, one simulated hour. A number marked \u2248 is a quick estimate until its hunt is simulated.'); }
       if (!res || !res.rows.length) { lvOutSet('<div class="msg">' + esc(lv.item ? t('No hunt drops this item.') : t('No hunt within reach of this level.')) + '</div>'); return; }
       const byItem = !!res.item, gold = lv.goal === 'gold', dash = '\u2014';
       const chance = x => { const v = x * 100; return I18N.num(v, v >= 1 ? 1 : v >= 0.1 ? 2 : 3) + '%'; }, perH = x => (x >= 10 ? I18N.int(x) : I18N.num(x, 2));
@@ -1689,17 +1751,19 @@
       HUNT_DATA.hunts.forEach(x => { huntById[x.id] = x; });
       const ballId = lvBallOf(live), ballName = ((HUNT_DATA.balls || []).find(b => b.id === ballId) || { name: 'Ultra Ball' }).name;
       // the columns after Hunt and Lv: [heading, its tooltip, the cell of a hunt in reach, css class]; a hunt out of reach gets a dash in the columns of the model
-      const C = [[t('Hits / kill'), t('Hits a kill takes, on average (1 = one shot)'), h => I18N.num(h.hpk, 2), ''], [t('Kills / h'), '', h => I18N.int(h.killsH), '']];
-      const goldTip = t('Gold an hour: the coins of each kill, the loot sold to the NPC (rare drops of $10,000 or more left out) and the captures sold, less the balls ({ball}: {price} each)', { ball: ballName, price: money(((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).diamonds ? 0 : (((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).price || 0)) }) + ' ' + (lvAmulet(live) ? t('Solo play: a party is not counted. The Golden Amulet of this account adds +{p}% to the coins.', { p: Math.round(lvAmulet(live) * 100) }) : t('Solo play: a party is not counted, nor a Golden Amulet (this account has none on).'));
-      if (gold) C.push([t('Captures / h'), (ballId === 'none' ? t('Auto-catch is off on this account: no captures, no balls') : t('Pok\u00e9mon caught an hour with auto-catch, one {ball} a kill', { ball: ballName })), h => perH(h.capturesH), ''], [t('XP / h'), '', h => lvM(h.xph), 'dim'],
+      const est = h => (h.sim || lvSim.off ? '' : '<span class="lvest" title="' + esc(t('Quick estimate: this hunt is not simulated yet')) + '">\u2248</span>');
+      const C = [[t('Hits'), t('Hits a kill takes, on average (1 = one shot)'),          // (lang-82, owner: short headings, the meaning in the tooltip)
+         h => est(h) + I18N.num(h.hpk, 2), ''], [t('Kills / h'), '', h => est(h) + I18N.int(h.killsH), '']];
+      const goldTip = t('Gold an hour: the coins of each kill, the loot sold to the NPC (every drop at its average, Adupoke and Pelo de Eevee left out) and the captures sold, less the balls ({ball}: {price} each)', { ball: ballName, price: money(((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).diamonds ? 0 : (((HUNT_DATA.balls || []).find(b => b.id === ballId) || {}).price || 0)) }) + ' ' + (lvAmulet(live) ? t('Solo play: a party is not counted. The Golden Amulet of this account adds +{p}% to the coins.', { p: Math.round(lvAmulet(live) * 100) }) : t('Solo play: a party is not counted, nor a Golden Amulet (this account has none on).'));
+      if (gold) C.push([t('Capts / h'), (ballId === 'none' ? t('Auto-catch is off on this account: no captures, no balls') : t('Pok\u00e9mon caught an hour with auto-catch, one {ball} a kill', { ball: ballName })), h => perH(h.capturesH), ''], [t('XP / h'), '', h => lvM(h.xph), 'dim'],
         [t('Gold / h'), goldTip, h => money(h.goldH), 'xp gold']);
       else C.push([t('XP / h'), '', h => lvM(h.xph), 'xp'], [t('Gold / h'), goldTip, h => money(h.goldH), 'dim']);          // (owner, 2026-12-07: XP mode shows the gold an hour too, as Gold mode shows the XP)
-      if (byItem) C.push([t('Chance'), t('The chance a kill drops it (with the daily type\u2019s +25% loot chance on the day\u2019s hunts; boosts left out)'), h => chance(h.itemChance), '', true], [t('Items / h'), t('How many an hour: kills an hour \u00d7 chance \u00d7 the average amount'), h => perH(h.itemH), 'xp']);
+      if (byItem) C.push(['%', t('The chance a kill drops it (with the daily type\u2019s +25% loot chance on the day\u2019s hunts; boosts left out)'), h => chance(h.itemChance), '', true], [t('Items / h'), t('How many an hour: kills an hour \u00d7 chance \u00d7 the average amount'), h => perH(h.itemH), 'xp']);
       const cols = 3 + C.length;
       const row = (h, i) => '<tr' + (h.id === now ? ' class="now"' : '') + (h.reach === false ? ' title="' + esc(t('Out of reach for this Pok\u00e9mon: a kill would take more than 400 hits')) + '"' : '') + '><td class="n gocell">' + (api.navHunt && h.id !== now && h.reach !== false ? '<button type="button" class="lvgo' + (lvGoBusy[lv.n] ? ' busy' : '') + '" data-go="' + esc(h.id) + '" title="' + esc(t('Go hunt here: {name}', { name: h.name })) + '" aria-label="' + esc(t('Go hunt here: {name}', { name: h.name })) + '"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>' : '') + (i + 1) + '</td><td class="hn">' + ((huntById[h.id] || { ids: [] }).ids.slice(0, 3).map(id => '<img class="mon" src="' + lvSprite(id) + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">').join('')) + esc(h.name) +
         (h.id === now ? '<span class="tag" title="' + esc(t('This account is hunting here now')) + '">\u25b6 ' + esc(t('now')) + '</span>' : '') +
-        (h.extra > 0 && !gold ? (() => { const ids = (huntById[h.id] || { ids: [] }).ids, st = Math.max.apply(null, [0].concat(ids.map(id => starsOf[id] || 0)));
-          return '<span class="tag" title="' + esc(t('A bonus that counts on this hunt\u2019s Pok\u00e9mon only: +{p}%', { p: pct(h.extra) }) + (st ? ' (' + t('{n} Pok\u00e9dex stars', { n: st }) + ')' : '')) + '">' + (st ? '\u2605' + st + ' ' : '') + '+' + pct(h.extra) + '%</span>'; })() : '') +
+        (() => { const ids = (huntById[h.id] || { ids: [] }).ids, st = Math.max.apply(null, [0].concat(ids.map(id => starsOf[id] || 0))), x = (h.extra || 0) + ids.reduce((a, id) => a + (dexBonus[id] || 0), 0) / Math.max(1, ids.length);
+          return x > 0 && !gold ? '<span class="tag" title="' + esc(t('A bonus that counts on this hunt\u2019s Pok\u00e9mon only: +{p}%', { p: pct(x) }) + (st ? ' (' + t('{n} Pok\u00e9dex stars', { n: st }) + ')' : '')) + '">' + (st ? '\u2605' + st + ' ' : '') + '+' + pct(x) + '%</span>' : ''; })() +
         (h.reach === false ? '<span class="lock">' + esc(t('out of reach')) + '</span>' : (h.level > L + 60 ? '<span class="risk" title="' + esc(t('More than 60 levels above this Pok\u00e9mon: it may faint quickly there (fainting is not counted)')) + '">\u26a0 ' + esc(t('risky')) + '</span>' : '')) +
         '</td><td class="n">' + h.level + '</td>' + C.map(c => '<td class="n ' + c[3] + (h.reach === false && !c[4] ? ' oor' : '') + '">' + (h.reach === false && !c[4] ? dash : c[2](h)) + '</td>').join('') + '</tr>';
       const sec = text => '<tr class="sec"><td colspan="' + cols + '">' + esc(text) + '</td></tr>';
@@ -1739,10 +1803,10 @@
     }
     document.getElementById('lvItemBtn').onclick = e => { e.stopPropagation(); lvItemPop(!lvItemPopOpen()); };
     document.getElementById('lvItemFind').oninput = lvItemList;
-    document.getElementById('lvItemList').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-item]'); if (!b) return; lv.item = b.dataset.item; lvItemPop(false); lvRender(); });
-    document.getElementById('lvItemClear').onclick = () => { lv.item = null; lvRender(); };
-    document.getElementById('lvSortXp').onclick = () => { lv.sort = 'xp'; store.set('lvSort', 'xp'); lvRender(); };
-    document.getElementById('lvSortItem').onclick = () => { lv.sort = 'item'; store.set('lvSort', 'item'); lvRender(); };
+    document.getElementById('lvItemList').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-item]'); if (!b) return; lv.item = b.dataset.item; lvItemPop(false); lvViewSave(); lvRender(); });
+    document.getElementById('lvItemClear').onclick = () => { lv.item = null; lvViewSave(); lvRender(); };
+    document.getElementById('lvSortXp').onclick = () => { lv.sort = 'xp'; lvViewSave(); lvRender(); };
+    document.getElementById('lvSortItem').onclick = () => { lv.sort = 'item'; lvViewSave(); lvRender(); };
     document.addEventListener('mousedown', e => { if (lvItemPopOpen() && !e.target.closest('.lvitem')) lvItemPop(false); });
     window.__lvItemPop = () => { if (!lvItemPopOpen()) return false; lvItemPop(false); return true; };
     // Best: XP or Gold, and the ball of the Gold mode (its price and catch chance count in the captures and the gold)
@@ -1757,9 +1821,9 @@
       sel.value = cur;
       sel.title = t('The ball auto-catch throws, one a kill: its price and its catch chance count in the gold') + (lv.ball ? '' : ' ' + t('(as this account has it)')) + (only ? ' \u00b7 ' + t('Auto-catch on this account catches only: {list}', { list: only.map(id => HUNT_DATA.species[id].n).join(', ') }) : '');
     }
-    document.getElementById('lvGoalXp').onclick = () => { lv.goal = 'xp'; store.set('lvGoal', 'xp'); lvRender(); };
-    document.getElementById('lvGoalGold').onclick = () => { lv.goal = 'gold'; store.set('lvGoal', 'gold'); lvRender(); };
-    document.getElementById('lvBall').onchange = e => { lv.ball = e.target.value; lvRender(); };
+    document.getElementById('lvGoalXp').onclick = () => { lv.goal = 'xp'; lvViewSave(); lvRender(); };
+    document.getElementById('lvGoalGold').onclick = () => { lv.goal = 'gold'; lvViewSave(); lvRender(); };
+    document.getElementById('lvBall').onchange = e => { lv.ball = e.target.value; lvViewSave(); lvRender(); };
     document.getElementById('lvDay').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-d]'); if (!b) return; const d = Number(b.dataset.d); lv.dayOff = d === 0 ? 0 : lv.dayOff + d; lvRender(); });
     // lang-79 (1.1.1, owner): the \u25b6 of a row goes hunting there, at once, on the account of the box: what "Back to last hunt" does (gamenav.js: the game's Hunts panel,
     // the Pok\u00e9mon in its search, its card, Ca\u00e7ar only when the details show that hunt). The box stays open; the message says what happened.
@@ -1779,8 +1843,21 @@
     }
     document.getElementById('lvOut').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button.lvgo'); if (b) lvGoHunt(b.dataset.go, b); });
     window.__lvRender = lvRender;
+    // lang-82 (owner): while Leveling is open, expanding another account's screen shows that account in it too (choosing an account in Leveling does not change the screens)
+    let lvSoloSeen = null;
+    window.__lvFollow = async () => {
+      if (ui.solo === lvSoloSeen) return; lvSoloSeen = ui.solo;
+      if (!lvOpenNow() || !ui.solo || ui.solo === lv.n || !inUse(ui.solo)) return;
+      lvSetAccount(ui.solo); lvItemPop(false); lvAccounts(); await lvFetch(); lvRender();
+    };
     document.getElementById('btnLevel').onclick = () => { if (lvOpenNow()) lvClose(); else lvOpen(); };
     document.getElementById('lvClose').onclick = lvClose;
+    // lang-82 (owner): the reset beside the close button: the account on screen back to the start (XP, no item, its own ball, the Pok\u00e9mon hunting, its level, today); the others keep theirs
+    document.getElementById('lvReset').onclick = async () => {
+      if (!lv.n) return;
+      const v = lvView(); delete v[lv.n]; store.set('lvView', v);
+      lvSetAccount(lv.n); lv.goal = 'xp'; lv.sort = 'xp'; lv.item = null; lvItemPop(false); lvViewSave(); await lvFetch(); lvRender();
+    };
     document.getElementById('lvAcc').addEventListener('click', async e => {
       const b = e.target.closest && e.target.closest('[data-n]'); if (!b) return;
       const n = Number(b.dataset.n); if (n === lv.n) return;

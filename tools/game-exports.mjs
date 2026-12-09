@@ -41,6 +41,18 @@ export async function loadGame(path = './game-data.mjs') {
   // Not needed by the other lists, so a module without them still builds them (null here; build-hunts.mjs then stops and says so).
   names.tms = arrays(M, ['number', 'move', 'power', 'fragment'])[0] || null;
   names.dailySchedule = Object.keys(M).find(k => M[k] && typeof M[k] === 'object' && !Array.isArray(M[k]) && typeof M[k].timeZone === 'string' && Array.isArray(M[k].schedule) && M[k].schedule.length === 7 && M[k].schedule.every(d => Array.isArray(d))) || null;
+  // lang-82 (the Leveling tool's field simulation): the map of a hunt (a function: map id -> { cols, rows, tiles, ... }), and the two functions
+  // that say whether a move must be aimed in a line (true for beams and missiles that need one) and how wide that line is (0 = one tile).
+  // The line pair is recognised together: a move with a width above 0 always needs a line.
+  const mapped = hunts.filter(h => h.map);
+  names.mapOf = mapped.length ? need('the function that gives the map of a hunt', fns(M).filter(k => mapped.slice(0, 8).every(h => { const r = tryCall(M[k], h.map); return has(r, ['cols', 'rows', 'tiles']); }))) : null;
+  const mids = moves.map(m => m.id), out = k => mids.map(id => tryCall(M[k], id));
+  const bools = fns(M).filter(k => { const r = out(k); return r.every(x => typeof x === 'boolean') && r.some(x => x) && r.some(x => !x); });
+  const widths = fns(M).filter(k => { const r = out(k); return r.every(x => Number.isInteger(x) && x >= 0) && r.some(x => x > 0); });
+  const pairs = []; for (const a of bools) for (const b of widths) if (mids.every(id => !(M[b](id) > 0) || M[a](id))) pairs.push([a, b]);
+  if (pairs.length !== 1) throw new Error('game-data.mjs: could not find the two functions of the moves aimed in a line (found ' + pairs.length + ' pairs; see tools/README.md)');
+  [names.moveLine, names.moveLineWidth] = pairs[0];
   return { items, hunts, species, moves, cfg, speciesById: M[names.speciesById], regionOf: M[names.regionOf], drops: M[names.drops], unlockOf: M[names.unlockOf],
-    tms: names.tms ? M[names.tms] : null, dailySchedule: names.dailySchedule ? M[names.dailySchedule] : null, names };
+    tms: names.tms ? M[names.tms] : null, dailySchedule: names.dailySchedule ? M[names.dailySchedule] : null,
+    mapOf: names.mapOf ? M[names.mapOf] : null, moveLine: M[names.moveLine], moveLineWidth: M[names.moveLineWidth], names };
 }

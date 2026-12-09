@@ -60,5 +60,5 @@ console.log = () => {}; R = loadReader(false); r = rig(R, 4);
 const origParse = JSON.parse; let parses = 0; JSON.parse = function () { parses++; return origParse.apply(this, arguments); };
 for (let i = 0; i < 1000; i++) r.feed('{"type":"hit","x":' + i + '}');
 JSON.parse = origParse; console.log = real;
-ok('1000 hit messages still cost at most 3 parses (the new kinds did not slow the others)', parses <= 3, parses);
+ok('1000 hit messages: each parsed exactly once (lang-81: every hit feeds the measured fight; the new kinds did not add more parses)', parses === 1000, parses);
 out('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

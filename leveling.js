@@ -8,12 +8,15 @@
 //   - wild:      the species' hunt level, IV 16 (growth), quality 1; battle HP = HP stat × 12 × wild.hpMultiplier (× wild.levelHp for the lowest levels)
 //   - damage:    ((2L/5 + 2) × power × A/D / 50 + 2) × STAB × type × level advantage × player damage scale / wild defense × average roll × average crit
 //   - type:      the chart multiplied over both defending types, then stretched: ×m above 1 → 1 + amplification × (m − 1), below 1 → m / amplification, 0 → immuneRaw first
-//   - moves:     the last 16 learned up to the level (+ its TMs, at the TM's own power, their cooldown from that power), cooldown × moves.cooldownScale
+//   - moves:     the game's own list (lang-82): the most recent 16 damaging moves learned up to the level, its first own-type move counting as learned at
+//                Lv 1 (+ its TMs, at the TM's own power, their cooldown from that power), cooldown × moves.cooldownScale
 //   - choice:    a super-effective move first, then neutral, then resisted; damage breaks ties; a better-group move coming off cooldown within 4 s is waited for
 //   - speed:     one attack every attackIntervalMaxMs − (max − min) × min(1, Spe / attackIntervalFastestSpe) ms; ~4 s walking between two kills
 //   - XP a kill: killXpCurve.fixedKillXp by the HUNT's level (in between: straight line; below the first point: in proportion), × highLevelCut from its level on
-//   - XP / hour: kills/h × XP a kill × the XP bonus (1 + VIP + the rest) × the tipo do dia bonus when the hunt's type is one of the day's × 1.384, the guide's measured
-//                correction of the kill rate (one-shot hunts measured ~930 kills/h against the model's ~672)
+//   - XP / hour: kills/h × XP a kill. lang-82: the XP of a kill as the game counts it, rounded down at each step: × (1 + VIP + the other shared bonuses
+//                + Prey on its species), then × the tipo do dia bonus, then × the bestiary bonus of the species, then × the gym bonus
+//   - kills / h: lang-82: the hunts shown are simulated on their own map (field-sim.js: the walk, the chase, the move ranges, as the game plays them);
+//                the others (and the order before the simulation is done) come from the quick estimate above with a 3.6 s walk between kills
 // Works in the window (window.LEVELING) and in Node (require), for the tests. No game request is ever made: everything comes from hunt-data.js.
 
 (function (root, factory) {
@@ -26,12 +29,17 @@
   const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
   const BATTLE_HP = 12;                 // battle HP = HP stat × 12 (the game's code)
   const SHINY = 1.063;
-  const WALK_MS = 4000;                 // walking / respawn between two kills (measured 3.8–4.5 s depending on the map)
+  const WALK_MS = 3600;                 // lang-81: walking from one kill to the next with no speed boost, until the account's own is measured (owner's Gliscor on Bosque dos Nuzleaf,
+                                        // 2026-12-08: 726 kills/h solo, 4.96 s a kill − 1.32 s for its one hit). The game respawns 8 wild 12–20 tiles away on EVERY hunt
+                                        // (cfg.population), so the walk is about the same everywhere; a speed boost divides it (706 ms a tile ÷ (1 + bonus), the game's code)
   const DEFER_MS = 4000;                // a better-group move this close to coming off cooldown is waited for
-  const KILL_RATE = 1.384;              // the guide's correction of the kill rate, measured in the game's Hunt Analyzer
+  const KILL_RATE = 1.384;              // the guide's old correction of the kill rate (most likely measured with a speed boost on): no longer applied (lang-81); kept for the check against the guide
   const KILLS = 60;                     // kills simulated per wild species (cooldowns carry over from one kill to the next)
   const MAX_HITS = 400;                 // a kill that takes more hits than this: the hunt is out of reach (it is left out)
   const WINDOW_BELOW = 430, WINDOW_ABOVE = 60;          // hunts looked at: from the Pokémon's level − 430 to its level + 60 (the guide's window)
+
+  // lang-82: the hunt simulation (field-sim.js: window.FIELD_SIM, or require in Node)
+  const FSIM = typeof FIELD_SIM !== 'undefined' ? FIELD_SIM : (typeof require === 'function' ? (() => { try { return require('./field-sim'); } catch (e) { return null; } })() : null);
 
   function make(D) {
     if (!D || !D.cfg || !D.species || !D.hunts) throw new Error('leveling: no hunt data');
@@ -46,8 +54,8 @@
     const wildIv = W.growth === undefined ? 16 : W.growth, wildQ = W.quality || 1, wildHp = W.hpMultiplier || 5;
     const daily = cfg.dailyTypes || {}, dailyBonus = daily.xpBonus === undefined ? 0.25 : daily.xpBonus, dailyLoot = daily.lootChanceBonus === undefined ? 0.25 : daily.lootChanceBonus;
     const itemAt = {}; (D.dropItems || []).forEach((it, i) => { itemAt[it[0]] = i; });
-    // Gold mode: the gold one kill brings = its coins (the region's range for the hunt's level, its middle) + its loot sold to the NPC (rare drops of $10,000+
-    // left out; the tipo do dia's +25% loot chance on the day's hunts) + its captures sold, less the balls (auto-catch: one ball a kill). A ball catches with
+    // Gold mode: the gold one kill brings = its coins (the region's range for the hunt's level, its middle) + its loot sold to the NPC (lang-82: every drop,
+    // Adupoke and Pelo de Eevee left out; the tipo do dia's +25% loot chance on the day's hunts) + its captures sold, less the balls (auto-catch: one ball a kill). A ball catches with
     // baseCatchChance x its catchRate; each ball that fails adds its value to the species' meter, and the catch is sure when the meter reaches the Pokémon's
     // price: balls a capture = (1 - (1 - p)^N) / p with N = price / ball value (rounded up). A Luxury Ball costs diamonds: $0 of gold.
     const baseCatch = (cfg.capture && cfg.capture.baseCatchChance) || 0.001, balls = {}; (D.balls || []).forEach(b => { balls[b.id] = b; });
@@ -84,7 +92,10 @@
     }
     const lvAdv = (a, b) => Math.min(advMax, Math.max(advMin, 1 + perLv * (a - b)));
     // the XP of one kill at a hunt of level L (before any bonus)
+    // lang-82: the game's own table (cfg.killXpTable, built by tools/build-hunts.mjs): the value of the highest hunt level at or below L
+    const XPT = Array.isArray(cfg.killXpTable) && cfg.killXpTable.length ? cfg.killXpTable : null;
     function xpFor(L) {
+      if (XPT) { let x = 0; for (const e of XPT) { if (e[0] > L) break; x = e[1]; } return x || XPT[0][1]; }
       if (!fixed.length) return 0;
       let x;
       if (L <= fixed[0].level) x = fixed[0].xp * L / fixed[0].level;
@@ -124,13 +135,31 @@
       list.forEach(p => { if (power >= p[0]) ms = p[1]; });
       return ms * cdScale;
     }
-    // the moves a Pokémon uses at level L: the last 16 damaging ones it learned, and its TMs
+    // the moves a Pokémon uses at level L, as the game lists them (lang-82): its first damaging move of its own type counts as learned at Lv 1 (none: the
+    // type's starter move); when Lv 1 has only basic moves (Tackle...), its first real damaging move is learned at Lv 1 too; then the most recent 16
+    // damaging moves learned up to L, the newest first. Then its TMs.
+    const dmgMove = id => { const m = D.moves[id]; return !!m && m[2] > 0; }, basic = id => (MV.basicMoves || []).indexOf(id) >= 0;
+    function learnList(sp) {
+      const l = (sp.l || []).map(e => ({ move: e[0], level: e[1], cd: e[2] }));
+      const own = l.find(e => dmgMove(e.move) && sp.t.indexOf(D.moves[e.move][0]) >= 0);
+      const first = own ? Object.assign({}, own, { level: 1 }) : { move: (MV.typeStarters || {})[sp.t[0]], level: 1, cd: MV.fallbackCooldownMs || 15000 };
+      const rest = l.filter(e => e.move !== first.move), lv1 = rest.filter(e => e.level <= 1).concat([first]);
+      const more = lv1.every(e => !dmgMove(e.move) || basic(e.move)) ? rest.find(e => e.level > 1 && !basic(e.move) && dmgMove(e.move)) : undefined;
+      if (more) lv1.push(Object.assign({}, more, { level: 1 }));
+      return lv1.concat(rest.filter(e => e.level > 1 && e.move !== (more && more.move)));
+    }
+    const moveOf = (id, cd, extra) => { const m = D.moves[id]; return Object.assign({ id: id, name: m[3], type: m[0], cat: m[1], power: m[2], cd: cd, range: m[4] === undefined ? null : m[4], line: m[5] === undefined ? null : m[5] }, extra || {}); };
     function movesOf(id, L, tms) {
       const sp = D.species[id]; if (!sp) return [];
-      let list = (sp.l || []).filter(e => e[1] <= L && D.moves[e[0]]).map(e => { const m = D.moves[e[0]]; return { id: e[0], name: m[3], type: m[0], cat: m[1], power: m[2], cd: e[2] * cdScale }; }).filter(m => m.power > 0).slice(-maxMoves);
+      let list = []; const seen = {};
+      for (const e of learnList(sp).reverse()) {
+        if (e.level > L || seen[e.move]) continue; seen[e.move] = true;
+        if (dmgMove(e.move)) list.push(moveOf(e.move, (e.cd === undefined ? MV.fallbackCooldownMs || 15000 : e.cd) * cdScale));
+        if (list.length >= maxMoves) break;
+      }
       const taught = (Array.isArray(tms) ? tms : []).map(tmOf).filter(Boolean);
-      taught.forEach(t => { list = list.filter(m => m.id !== t.move); list.push({ id: t.move, name: (D.moves[t.move] && D.moves[t.move][3]) || t.move, type: t.type, cat: t.cat, power: t.power, cd: tmCooldown(t.power), tm: true }); });
-      if (!list.length) { const f = MV.fallbackMove || 'tackle', m = D.moves[f]; if (m) list.push({ id: f, name: m[3], type: m[0], cat: m[1], power: m[2], cd: (MV.fallbackCooldownMs || 15000) * cdScale }); }
+      taught.forEach(t => { list = list.filter(m => m.id !== t.move); const m = D.moves[t.move]; list.push({ id: t.move, name: (m && m[3]) || t.move, type: t.type, cat: t.cat, power: t.power, cd: tmCooldown(t.power), tm: true, range: m && m[4] !== undefined ? m[4] : null, line: m && m[5] !== undefined ? m[5] : null }); });
+      if (!list.length) { const f = MV.fallbackMove || 'tackle'; if (D.moves[f]) list.push(moveOf(f, (MV.fallbackCooldownMs || 15000) * cdScale)); }
       return list;
     }
     // a Pokémon ready for the simulation: { id, L, types, o (stats), moves }
@@ -178,19 +207,52 @@
       const next = at + ((24 - h) * 3600 - mi * 60 - s) * 1000 - (at % 1000);
       return { weekday: wd, types: (sched[wd] || []).slice(), next: next };
     }
+    // lang-82: the XP of one kill as the game counts it (checked on real kills, 2026-12-06/08): the base × (1 + the shared bonuses), rounded down, then
+    // × the tipo do dia, rounded down, then × the bestiary, rounded down, then × the gym, rounded down
+    function xpOfKill(base, shared, day, dexShare, gymShare) {
+      let x = Math.floor(Math.round(base) * shared + 1e-9);
+      x = Math.floor(x * (1 + (day || 0)) + 1e-9);
+      x = Math.floor(x * (1 + (dexShare || 0)) + 1e-9);
+      return Math.floor(x * (1 + (gymShare || 0)) + 1e-9);
+    }
+    // lang-82: what field-sim.js needs to simulate one hunt for one Pokémon (plain data: it can go to a worker). null: the hunt has no map in the data.
+    const FIELD = cfg.field || null, EXP = { hp: 0.95, atk: 0.8, def: 0.8, spa: 0.8, spd: 0.8, spe: 0.95 };
+    function simWild(id) {
+      const sp = D.species[id]; if (!sp) return null;
+      const L = sp.h || 1, o = {};
+      STATS.forEach((k, i) => { o[k] = Math.max(1, Math.round(L / 100 * (sp.b[i] + 2 * wildIv) * Math.pow(wildQ, EXP[k]))); });
+      const band = (W.levelHp || []).find(b => L >= b.minLevel && L <= (b.maxLevel === undefined || b.maxLevel === null ? Infinity : b.maxLevel));
+      const hp = Math.round(Math.max(24, Math.round(o.hp * BATTLE_HP)) * wildHp * (band ? band.multiplier : 1));
+      return { id: Number(id), level: L, types: sp.t, stats: o, hp: hp, moves: (sp.w || []).filter(m => D.moves[m]).map(m => simMove(moveOf(m, 0))) };
+    }
+    const simMove = m => ({ id: m.id, type: m.type, category: m.cat === 'S' ? 'SPECIAL' : 'PHYSICAL', power: m.power, cooldownMs: m.cd, range: m.range === undefined ? null : m.range, line: m.line !== null && m.line !== undefined, halfWidth: m.line || 0 });
+    function simInput(p, huntId, o) {
+      o = o || {};
+      const me = p && p.moves ? p : pokemon(p || {}), h = D.hunts.find(x => x.id === huntId);
+      if (!me || !h || !FIELD || !D.maps || !D.maps[h.map] || !Array.isArray(h.ids) || !h.ids.length) return null;
+      const species = h.ids.map(simWild); if (species.some(x => !x)) return null;
+      return { cfg: { tickMs: FIELD.tickMs, corpseMs: FIELD.corpseMs, population: FIELD.population, movement: FIELD.movement, combat: C, wild: W, moves: MV }, chart: chart,
+        hunt: { id: h.id, map: D.maps[h.map], species: species },
+        fighter: { level: me.L, types: me.types, stats: me.o, moves: me.moves.map(simMove), speedBonus: Number(o.speedBonus) || 0, talent: o.talent || {} },
+        opt: { ms: o.ms || 3.6e6, seed: o.seed || 12345 } };
+    }
     // the hunts ranked for one Pokémon. opts: { daily: the day's types, or null to leave the tipo do dia out; bonus: the XP multiplier without the tipo do dia (1.5 = +50%);
     // item: an item id: EVERY hunt that drops it (not only those in reach; one out of reach gets 0 kills and 0 XP), with its chance a kill and items an hour (the tipo do dia's
     // +25% loot chance on the day's hunts; boosts left out); sort: 'item' ranks them by items an hour instead of XP an hour;
     // maxUnlock: the trainer level: a hunt that opens above it is left out (owner, 2026-12-07: the player cannot enter it; with an item too);
     // goal: 'gold' ranks by gold an hour (goldH; capturesH with the ball 'ball', the Ultra Ball when none is said, null: auto-catch off; catchOnly: the species
     // ids auto-catch is limited to; coinBonus: the share added to the coins, the Golden Amulet 0.2 alone) instead of XP an hour;
-    // speciesBonus: { speciesId: share } for the bonuses that count on one species only (Prey: +0.2 on it), added on the hunts of that species (a hunt of several species: in proportion) }
+    // speciesBonus: { speciesId: share } for the bonuses that count on one species only (Prey: +0.2 on it), added to the shared bonus on that species;
+    // lang-82: dex / gym: { speciesId: share }, the bestiary and the gym bonus of each species, each its own step of the XP (see the top);
+    // sim: { huntId: { killsH, hpk } }, the hunts already simulated on their map (field-sim.js): their kills an hour and hits a kill replace the quick estimate }
     function rank(p, opts) {
       opts = opts || {};
       const me = p && p.moves ? p : pokemon(p || {}); if (!me) return null;
       const idx = opts.item !== undefined && opts.item !== null ? itemAt[opts.item] : undefined, byItem = idx !== undefined, gold = opts.goal === 'gold', ballId = opts.ball === null ? null : (opts.ball || 'ultra-ball'), catchOnly = Array.isArray(opts.catchOnly) && opts.catchOnly.length ? opts.catchOnly.map(Number) : null, coinBonus = Number(opts.coinBonus) > 0 ? Number(opts.coinBonus) : 0;
       const lo = byItem ? -Infinity : (opts.lo !== undefined ? opts.lo : me.L - WINDOW_BELOW), hi = byItem ? Infinity : (opts.hi !== undefined ? opts.hi : me.L + WINDOW_ABOVE);
       const dayTypes = Array.isArray(opts.daily) ? opts.daily : null, bonus = Number(opts.bonus) > 0 ? Number(opts.bonus) : 1, only = opts.speciesBonus && typeof opts.speciesBonus === 'object' ? opts.speciesBonus : {};
+      const walk = Number(opts.walk) > 0 ? Number(opts.walk) : WALK_MS, krate = Number(opts.killRate) > 0 ? Number(opts.killRate) : 1;          // (the quick estimate's walk between kills, speed boosts in it)
+      const dex = opts.dex && typeof opts.dex === 'object' ? opts.dex : {}, gym = opts.gym && typeof opts.gym === 'object' ? opts.gym : {}, sim = opts.sim && typeof opts.sim === 'object' ? opts.sim : {};
       const rows = [];
       for (const h of D.hunts) {
         if (h.level < lo || h.level > hi || !Array.isArray(h.ids) || !h.ids.length) continue;
@@ -198,17 +260,21 @@
         const drop = byItem ? dropOf(h, idx) : null;
         if (byItem && !drop) continue;
         let tms = 0, hpk = 0, out = false;
-        for (const id of h.ids) { const w = wildOf(id), r = w ? killSim(me, w) : null; if (!r) { out = true; break; } tms += r.ms; hpk += r.hpk; }
+        const S = sim[h.id] && sim[h.id].killsH > 0 ? sim[h.id] : null;
+        if (S) { tms = 3.6e6 / S.killsH * h.ids.length; hpk = S.hpk * h.ids.length; }
+        else for (const id of h.ids) { const w = wildOf(id), r = w ? killSim(me, w, walk) : null; if (!r) { out = true; break; } tms += r.ms; hpk += r.hpk; }
         if (out && !byItem) continue;
         if (out) { const isD = !!dayTypes && dayTypes.indexOf(h.type) >= 0, lb = isD ? 1 + dailyLoot : 1;          // (with an item: out of reach, still listed)
           rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isD, hpk: null, killsH: 0, xpKill: Math.round(xpFor(h.level)), extra: 0, xph: 0, reach: false, goldH: 0, capturesH: 0, goldKill: 0,
             itemChance: drop.chance * lb, itemPerKill: drop.per * lb, itemH: 0 });
           continue; }
         tms /= h.ids.length; hpk /= h.ids.length;
-        const isDaily = !!dayTypes && dayTypes.indexOf(h.type) >= 0, killsH = 3.6e6 / tms * KILL_RATE, xpKill = xpFor(h.level);
+        const isDaily = !!dayTypes && dayTypes.indexOf(h.type) >= 0, killsH = 3.6e6 / tms * (S ? 1 : krate), xpKill = xpFor(h.level);
         const extra = h.ids.reduce((s, id) => s + (Number(only[id]) > 0 ? Number(only[id]) : 0), 0) / h.ids.length;
+        const spXp = id => xpFor((D.species[id] && D.species[id].h) || h.level);          // (lang-82: the game counts the XP by the species' own level)
+        const gain = h.ids.reduce((s, id) => s + xpOfKill(spXp(id), bonus + (Number(only[id]) > 0 ? Number(only[id]) : 0), isDaily ? dailyBonus : 0, Number(dex[id]) || 0, Number(gym[id]) || 0), 0) / h.ids.length;
         rows.push({ id: h.id, name: h.name, level: h.level, unlock: h.unlock, type: h.type, daily: isDaily, hpk: Math.round(hpk * 100) / 100, killsH: Math.round(killsH),
-          xpKill: Math.round(xpKill), extra: extra, xph: killsH * xpKill * (bonus + extra) * (isDaily ? 1 + dailyBonus : 1), reach: true });
+          xpKill: Math.round(xpKill), extra: extra, gain: gain, xph: killsH * gain, reach: true, sim: !!S });
         if (drop) { const lb = isDaily ? 1 + dailyLoot : 1, r = rows[rows.length - 1]; r.itemChance = drop.chance * lb; r.itemPerKill = drop.per * lb; r.itemH = killsH * drop.per * lb; }
         { const r = rows[rows.length - 1], cap = captureOf(h, ballId, catchOnly), goldKill = (h.coins || 0) * (1 + coinBonus) + (h.loot || 0) * (isDaily ? 1 + dailyLoot : 1) + cap.gold;
           r.goldKill = goldKill; r.goldH = killsH * goldKill; r.capturesH = killsH * cap.perKill; }
@@ -226,7 +292,10 @@
     const DM = cfg.dexMastery || {};
     const dexStars = kills => Math.max(0, Math.min(DM.maxStars || 5, Math.floor((Number(kills) || 0) / (DM.killsPerStar || 15000))));
     const dexShare = kills => dexStars(kills) * (DM.xpPerStar === undefined ? 0.02 : DM.xpPerStar);
-    return { eff, lvAdv, xpFor, statsOf, wildOf, movesOf, pokemon, killSim, dayAt, rank, tmOf, dexStars, dexShare, dailyBonus: dailyBonus, vipBonus: cfg.vipXpBonus === undefined ? 0.5 : cfg.vipXpBonus };
+    // the speed boosts the game adds up (the speed item, the event, the profession's craft): the share for a list of their names
+    const SPEED = Object.assign({ item: 0.5, event: 0.2, craft: 0.2 }, cfg.speedBoost || {});
+    const speedOf = names => (Array.isArray(names) ? names : []).reduce((a, k) => a + (Number(SPEED[k]) || 0), 0);
+    return { eff, lvAdv, xpFor, statsOf, wildOf, movesOf, pokemon, killSim, dayAt, rank, speedOf, xpOfKill, simInput, tmOf, dexStars, dexShare, dailyBonus: dailyBonus, vipBonus: cfg.vipXpBonus === undefined ? 0.5 : cfg.vipXpBonus };
   }
 
   // The XP bonus a Pokémon gets, without the tipo do dia: 1 + VIP + the rest. The rest is read from the latest kill of the account (its xpBonus.pokemon parts, the

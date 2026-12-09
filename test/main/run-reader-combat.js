@@ -41,7 +41,7 @@ const uuid = i => '3f2b7c1' + (i % 10) + '-aaaa-4bbb-8ccc-0123456789a' + (i % 10
 for (let i = 0; i < 1000; i++) r.feed('{"type":"hit","' + uuid(i) + '":{"ally":"12","damage":5},"turn":' + i + '}');
 for (let i = 0; i < 1000; i++) r.feed('{"type":"kill","pokemon":' + i + ',"trainer":7}');
 JSON.parse = origParse; console.log = real;
-ok('2000 hit and kill messages cost at most 6 parses (3 of each): the rest are only counted by their type', parses.length <= 6 && parses.length >= 2, parses.length);
+ok('2000 hit and kill messages: each parsed exactly once (lang-81: every hit and kill feeds the measured fight of the Leveling tool; the Diagnostics sample shares the parse)', parses.length === 2000, parses.length);
 const f = D.collect().fields;
 ok('their field names are in the diagnostics: hit has "turn" and "{id}" (the uuid keys collapse into one name, none of the uuids is listed), kill has "pokemon" and "trainer"', f.hit && f.hit.indexOf('turn') >= 0 && f.hit.indexOf('{id}') >= 0 && !f.hit.some(x => /^3f2b7c1/.test(x)) && f.kill && f.kill.indexOf('pokemon') >= 0 && f.kill.indexOf('trainer') >= 0, [f.hit, f.kill]);
 ok('...nested names too (hit.{id}.ally, hit.{id}.damage), still names only', f.hit.indexOf('{id}.ally') >= 0 && f.hit.indexOf('{id}.damage') >= 0, f.hit);

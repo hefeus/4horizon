@@ -43,9 +43,10 @@ const G = (() => {
 // the guide's example: Swampert Lv 677 with the stats of its card, the hunts of Lv 250 to 737, XP bonus x1.76
 const CARD = { hp: 3345, atk: 3045, def: 2695, spa: 2432, spd: 2450, spe: 2509 };
 const ref = G.rank({ sp: G.sp(260), L: 677, types: ['WATER', 'GROUND'], o: CARD }, ['GROUND', 'FLYING'], 250, 737);
-const mine = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND', 'FLYING'], bonus: 1.76, lo: 250, hi: 737 });
+const mine = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND', 'FLYING'], bonus: 1.76, lo: 250, hi: 737, walk: 4000, killRate: LV.KILL_RATE });          // (the guide's own walk and kill-rate correction: lang-81 no longer uses them by default)
 ok('the guide\u2019s example (Swampert Lv 677, its card\u2019s stats): the same hunts as the guide\u2019s own code, in the same order', ref.length > 5 && ref.map(r => r.n).join('|') === mine.rows.map(r => r.name).join('|'), [ref.map(r => r.n), mine.rows.map(r => r.name)]);
-ok('...with the same XP an hour (within 0.01%) and the same hits per kill', ref.every((r, i) => near(mine.rows[i].xph, r.xph, r.xph * 1e-4) && near(mine.rows[i].hpk, r.hpk, 0.006)), ref.map((r, i) => [r.n, r.xph, mine.rows[i].xph, r.hpk, mine.rows[i].hpk]));
+// (lang-82: the moves are now the game's own list and a kill's XP is rounded down at each bonus, as the game does: close to the guide, not equal)
+ok('...with about the same XP an hour (within 2%) and hits per kill (within 0.1)', ref.every((r, i) => near(mine.rows[i].xph, r.xph, r.xph * 0.02) && near(mine.rows[i].hpk, r.hpk, 0.1)), ref.map((r, i) => [r.n, r.xph, mine.rows[i].xph, r.hpk, mine.rows[i].hpk]));
 ok('...its best hunts: the daily-type list holds only hunts of the day\u2019s types, the other list none of them, both from the best down', mine.daily.length > 0 && mine.daily.every(r => ['GROUND', 'FLYING'].indexOf(r.type) >= 0) && mine.other.every(r => !r.daily) && mine.rows.every((r, i, a) => i === 0 || a[i - 1].xph >= r.xph), [mine.daily, mine.other.length]);
 
 // ---- the pieces
@@ -53,8 +54,10 @@ ok('type: x2 is 2.5, x4 is 5.5 (Water on Fire, Water on Fire/Rock)', near(M.eff(
 ok('...x0.5 is 0.33, x0.25 is 0.17, an immunity is 0.25 first so 0.17 too (Fire on Water, Grass on Fire/Dragon, Normal on Ghost, Electric on Ground), neutral 1', near(M.eff('FIRE', ['WATER']), 1 / 3) && near(M.eff('GRASS', ['FIRE', 'DRAGON']), 0.25 / 1.5) && near(M.eff('NORMAL', ['GHOST']), 0.25 / 1.5) && near(M.eff('ELECTRIC', ['GROUND']), 0.25 / 1.5) && M.eff('NORMAL', ['WATER']) === 1);
 ok('...the same as the guide\u2019s code for every pair of types', Object.keys(D.cfg.typeChart).every(a => Object.keys(D.cfg.typeChart).every(d => near(M.eff(a, [d]), G.eff(a, [d])))));
 ok('level advantage: +4% a level, between x0.5 and x2', near(M.lvAdv(110, 100), 1.4) && M.lvAdv(200, 100) === 2 && M.lvAdv(80, 100) === 0.5);
-ok('XP of a kill by the hunt\u2019s level: Nv. 150 = 2,823 and Nv. 200 = 3,337 (the fixed table x0.93), Nv. 175 halfway, Nv. 50 a third of Nv. 150 (no cut below 100), past the table its last value', near(M.xpFor(150), 3036 * 0.93) && near(M.xpFor(200), 3588 * 0.93) && near(M.xpFor(175), (3036 + 3588) / 2 * 0.93) && near(M.xpFor(50), 1012) && near(M.xpFor(1300), 13386 * 0.93), [M.xpFor(150), M.xpFor(200), M.xpFor(50)]);
-ok('...the same as the guide\u2019s code from Nv. 1 to 1200', [1, 10, 99, 100, 101, 149, 150, 151, 333, 777, 1050, 1200].every(L => near(M.xpFor(L), G.xpFor(L), 1e-6)));
+// lang-82: the game's own table (cfg.killXpTable): a kill gives the value of the highest hunt level at or below its species' level (real kills: Magneton Nv. 100 = 1,862)
+const XT = D.cfg.killXpTable;
+ok('XP of a kill by level: the game\u2019s table (Nv. 100 = 1,862, Nv. 150 = 2,823, Nv. 200 = 3,337); in between, the level below (Nv. 175 = Nv. 150); below the first, the first', M.xpFor(100) === 1862 && M.xpFor(150) === 2823 && M.xpFor(200) === 3337 && M.xpFor(175) === 2823 && M.xpFor(0) === XT[0][1], [M.xpFor(100), M.xpFor(150), M.xpFor(175)]);
+ok('...two real kills: Magneton (Nv. 100, +87.5%, tipo do dia, gym +16%) 5,061; Magnezone (Nv. 800) 28,959', M.xpOfKill(M.xpFor(100), 1.875, 0.25, 0, 0.16) === 5061 && M.xpOfKill(M.xpFor(800), 1.875, 0.25, 0, 0.16) === 28959);
 const st = M.statsOf(260, 507, 3.28, { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 }, false), base = D.species[260].b;
 ok('stats: HP and Speed with quality^0.95, the others ^0.8 (Swampert Lv 507, x3.28, IVs 30/32/32/27/25/30)', st.hp === Math.round((base[0] + 60) * 5.07 * Math.pow(3.28, 0.95)) && st.spe === Math.round((base[5] + 60) * 5.07 * Math.pow(3.28, 0.95)) && st.atk === Math.round((base[1] + 64) * 5.07 * Math.pow(3.28, 0.8)), st);
 const sh = M.statsOf(260, 507, 3.28, { hp: 30, atk: 32, def: 32, spa: 27, spd: 25, spe: 30 }, true);
@@ -64,7 +67,7 @@ ok('a wild Pokémon: its hunt level, IV 16, quality 1; battle HP = HP stat x 12 
 const low = M.wildOf(46);
 ok('...a very low one gets the game\u2019s lower HP (wild.levelHp: x0.85 up to Nv. 9)', low.L <= 9 && near(low.hp, low.o.hp * 60 * 0.85), low);
 const mv = M.movesOf(260, 677).map(m => m.name);
-ok('moves: what Swampert learned up to Lv 677 (damaging ones, the last 16), with the cooldown x0.15', mv.join(', ') === 'Hammer Arm, Mud-Slap, Tackle, Water Gun, Mud Shot, Mud Bomb, Rock Slide, Muddy Water, Take Down, Earthquake' && near(M.movesOf(260, 677)[0].cd, D.species[260].l.find(e => e[0] === 'hammer-arm')[2] * 0.15), mv);
+ok('moves: the game\u2019s own list for Swampert Lv 677 (damaging ones, the most recent 16 first; lang-82: checked against the game\u2019s code for every species at 6 levels), with the cooldown x0.15', mv.join(', ') === 'Earthquake, Take Down, Muddy Water, Rock Slide, Mud Bomb, Mud Shot, Mud-Slap, Water Gun, Tackle, Hammer Arm' && near(M.movesOf(260, 677)[0].cd, D.species[260].l.find(e => e[0] === 'earthquake')[2] * 0.15), mv);
 ok('...fewer at a low level', M.movesOf(260, 1).length < mv.length && M.movesOf(260, 1).length > 0, M.movesOf(260, 1).map(m => m.name));
 const tmTake = D.tms.find(x => x[0] === 'tm-take-down'), withTm = M.movesOf(260, 677, ['tm-take-down', 'tm-nonsense']);
 const td = withTm.find(m => m.id === 'take-down');
@@ -86,10 +89,10 @@ ok('...Sunday is Dark, Steel, Fairy', M.dayAt(Date.parse('2026-12-13T12:00:00Z')
 // ---- the ranking and the bonuses
 const a = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1.5 }), b = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1 });
 const c = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1 });
-ok('the XP bonus multiplies every hunt\u2019s XP an hour (x1.5 against x1), and not the kills an hour', a.rows.every(r => { const q = b.rows.find(x => x.id === r.id); return near(r.xph / q.xph, 1.5, 1e-9) && r.killsH === q.killsH; }));
-ok('...the tipo do dia adds +25% to the hunts of the day\u2019s types only', b.rows.every(r => { const q = c.rows.find(x => x.id === r.id); return near(r.xph / q.xph, r.type === 'GROUND' ? 1.25 : 1, 1e-9); }));
+ok('the XP bonus multiplies every hunt\u2019s XP an hour (x1.5 against x1, the XP of a kill rounded down), and not the kills an hour', a.rows.every(r => { const q = b.rows.find(x => x.id === r.id); return near(r.xph / q.xph, 1.5, 2e-3) && r.killsH === q.killsH; }));
+ok('...the tipo do dia adds +25% to the hunts of the day\u2019s types only', b.rows.every(r => { const q = c.rows.find(x => x.id === r.id); return near(r.xph / q.xph, r.type === 'GROUND' ? 1.25 : 1, 2e-3); }));
 ok('...without the tipo do dia: no daily list, the other list has the best 10', c.daily.length === 0 && c.other.length === Math.min(10, c.rows.length) && c.rows.every(r => !r.daily));
-ok('...XP an hour = kills an hour x XP of a kill x bonus (the kills an hour carry the guide\u2019s x1.384)', c.rows.every(r => near(r.xph, r.killsH * M.xpFor(r.level), r.xph * 0.6 / r.killsH)));
+ok('...XP an hour = kills an hour x XP of a kill (rounded down)', c.rows.every(r => near(r.xph, r.killsH * Math.floor(Math.round(M.xpFor(r.level))), r.xph * 0.6 / r.killsH)));
 ok('a species that is not in the data: no result, no error', M.rank({ speciesId: 99999, level: 10 }) === null);
 const B = LV.bonusFrom;
 ok('XP bonus from the latest kill, as shares: VIP 0.5 + boost 0.5 + guild 0.1 = x2.1; VIP off: x1.6', near(B({ bonus: { vip: 0.5, boost: 0.5, guild: 0.1 } }, true, 0.5).total, 2.1) && near(B({ bonus: { vip: 0.5, boost: 0.5, guild: 0.1 } }, false, 0.5).total, 1.6) && B({ bonus: { vip: 0.5 } }, true).read);
@@ -98,7 +101,7 @@ ok('...a part named for the tipo do dia is left out (the tool adds the day itsel
 const pr = B({ speciesId: 449, bonus: { vip: 0.5, prey: 0.2, boost: 0.1 } }, true, 0.5);
 ok('...Prey counts on one species only: not in the total, kept apart with the species of that kill', near(pr.total, 1.6) && near(pr.only.prey, 0.2) && pr.onlySpecies === 449 && !('prey' in pr.parts), pr);
 const wp = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1.6, speciesBonus: { 449: 0.2 } }), np = M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: null, bonus: 1.6 });
-ok('...and in the ranking it is added on the hunts of that species only (Hippopotas: x1.8 instead of x1.6), the others unchanged', wp.rows.every(r => { const q = np.rows.find(x => x.id === r.id); return near(r.xph / q.xph, r.id === 'hippopotas' ? 1.8 / 1.6 : 1, 1e-9) && (r.id === 'hippopotas' ? near(r.extra, 0.2) : r.extra === 0); }) && wp.rows.some(r => r.id === 'hippopotas'));
+ok('...and in the ranking it is added on the hunts of that species only (Hippopotas: x1.8 instead of x1.6), the others unchanged', wp.rows.every(r => { const q = np.rows.find(x => x.id === r.id); return near(r.xph / q.xph, r.id === 'hippopotas' ? 1.8 / 1.6 : 1, 2e-3) && (r.id === 'hippopotas' ? near(r.extra, 0.2) : r.extra === 0); }) && wp.rows.some(r => r.id === 'hippopotas'));
 ok('Pokédex stars: one every 15,000 kills of a species, at most 5; +2% XP a star (5 stars: +10%)', M.dexStars(14999) === 0 && M.dexStars(15000) === 1 && M.dexStars(30000) === 2 && M.dexStars(75000) === 5 && M.dexStars(1e9) === 5 && M.dexStars(undefined) === 0 && near(M.dexShare(75000), 0.1) && near(M.dexShare(30000), 0.04));
 // ---- the item filter
 const SW = { speciesId: 260, level: 677, stats: CARD };
@@ -137,6 +140,23 @@ const onlyH = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', catchOnly: [449]
 ok('...limited to some species: only those are caught (and thrown at); the others as with auto-catch off', near(onlyH.rows.find(r => r.id === 'hippopotas').goldKill, on.goldKill, 1e-9) && onlyX.rows.find(r => r.id === 'hippopotas').capturesH === 0 && near(onlyX.rows.find(r => r.id === 'hippopotas').goldKill, off.goldKill, 1e-9));
 const am = M.rank(SW, { daily: null, bonus: 1, goal: 'gold', coinBonus: 0.2 }).rows.find(r => r.id === 'hippopotas');
 ok('the Golden Amulet: +20% on the coins of a kill (383 -> 459.6), nothing else', near(am.goldKill - on.goldKill, 383 * 0.2, 1e-9), [am.goldKill, on.goldKill]);
+// lang-81/82: the quick estimate's walk between kills: 3.6 s, speed boosts divide it
+const oneW = (o) => M.rank({ speciesId: 260, level: 677, stats: CARD }, Object.assign({ daily: null, bonus: 1 }, o || {})).rows.find(r => r.id === 'hippopotas');
+const dflt = oneW(), fast = oneW({ walk: 3600 / 1.5 });
+ok('the quick estimate: a 3.6 s walk; a speed boost of +50% (the walk ÷ 1.5): more kills an hour, the hits a kill unchanged', LV.WALK_MS === 3600 && fast.killsH > dflt.killsH && fast.hpk === dflt.hpk && !dflt.sim, [dflt, fast]);
+ok('speedOf: the game\u2019s boosts added (item +50%, event +20%, craft +20%); unknown names count 0', near(M.speedOf(['item']), 0.5, 1e-12) && near(M.speedOf(['item', 'event', 'craft']), 0.9, 1e-12) && M.speedOf([]) === 0 && M.speedOf(['nope']) === 0);
+// lang-82: the XP of a kill as the game counts it, rounded down at each step (real kills: Marshtomp 6,417 x1.75 = 11,229; Magneton 1,862 x1.75, the tipo do dia, 2 stars)
+ok('the XP of a kill: shared bonuses, then the tipo do dia, then the bestiary, then the gym, each rounded down (two real kills)', M.xpOfKill(6417, 1.75, 0, 0, 0) === 11229 && M.xpOfKill(1862, 1.75, 0.25, 0.04, 0) === 4234 && M.xpOfKill(1000, 1.5, 0.25, 0.1, 0.16) === Math.floor(Math.floor(1875 * 1.1) * 1.16), [M.xpOfKill(6417, 1.75, 0, 0, 0), M.xpOfKill(1862, 1.75, 0.25, 0.04, 0)]);
+const dx = oneW({ dex: { 449: 0.1 } }), gy = oneW({ gym: { 449: 0.16 } }), other = r => M.rank({ speciesId: 260, level: 677, stats: CARD }, Object.assign({ daily: null, bonus: 1 }, r)).rows.find(x => x.id !== 'hippopotas');
+ok('...the bestiary and the gym of a species: their own steps, on that species\u2019 hunt only', near(dx.gain, Math.floor(Math.floor(Math.round(M.xpFor(dx.level))) * 1.1)) && near(gy.gain, Math.floor(Math.floor(Math.round(M.xpFor(gy.level))) * 1.16)) && other({ dex: { 449: 0.1 } }).xph === other({}).xph, [dx.gain, gy.gain]);
+// lang-82: the hunts simulated on their map replace the quick estimate
+const sm = oneW({ sim: { hippopotas: { killsH: 900, hpk: 1.25 } } });
+ok('a simulated hunt: its kills an hour and hits a kill come from the simulation (marked), XP an hour from them; the other hunts keep the estimate', sm.sim && sm.killsH === 900 && sm.hpk === 1.25 && near(sm.xph, 900 * sm.gain) && !other({ sim: { hippopotas: { killsH: 900, hpk: 1.25 } } }).sim, sm);
+const inp = M.simInput({ speciesId: 260, level: 677, stats: CARD }, 'hippopotas', { speedBonus: 0.5 });
+ok('simInput: the hunt\u2019s map, its wild Pokémon (the game\u2019s stats and HP, their moves), the fighter with its moves\u2019 range and line, the speed boost', inp && inp.hunt.map.c > 0 && inp.hunt.species.length === 1 && inp.hunt.species[0].hp > 0 && inp.hunt.species[0].moves.length > 0 && inp.fighter.moves.some(m => m.id === 'earthquake' && m.range === 3) && inp.fighter.speedBonus === 0.5 && inp.cfg.population.targetPopulation === 8, inp && inp.fighter.moves);
+const FS = require('./field-sim'), simR = FS.runInput(Object.assign({}, inp, { opt: { ms: 9e5, seed: 1 } }));
+ok('...field-sim.js runs it: kills an hour and hits a kill', simR.killsH > 100 && simR.hpk >= 1, simR);
+ok('...a hunt that is not in the data: null', M.simInput({ speciesId: 260, level: 677, stats: CARD }, 'nope') === null);
 const t0 = Date.now(); for (let i = 0; i < 20; i++) M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1.5 });
 ok('fast: 20 rankings in under 2 s', Date.now() - t0 < 2000, Date.now() - t0);
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

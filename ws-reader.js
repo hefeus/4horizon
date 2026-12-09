@@ -376,7 +376,9 @@ function attachReader(wc, account, send) {
       combat.frame(account, m ? m[1] : null);
       if (m && (m[1] === 'hit' || m[1] === 'kill')) {
         const sampled = combat.sample(account, m[1]), wantKill = m[1] === 'kill' && roster.wantKill(account);          // lang-79: the Leveling tool reads one kill every few seconds (its XP and bonuses): one parse serves both
-        if (sampled || wantKill) { const o = JSON.parse(text); if (sampled) diag.fields(account, m[1], o); if (wantKill) { try { roster.kill(account, o); } catch (e) { diag.error('roster', e); } } }
+        const o = JSON.parse(text);          // lang-81: every hit and kill is read (small messages): the fight as it really happens, for the Leveling tool (roster.fight)
+        if (sampled) diag.fields(account, m[1], o); if (wantKill) { try { roster.kill(account, o); } catch (e) { diag.error('roster', e); } }
+        try { roster.fight(account, m[1], o); } catch (e) { diag.error('roster', e); }
       }
     } catch (e) {}
     if (m && m[1] === 'field') { noteHunt(text); return; }
