@@ -1672,7 +1672,7 @@
         this.busy = id; this.worker.postMessage({ key: this.key, id: id, input: input });
       } };
     function lvSimFor(M, spec, boost) {
-      lvSim.off = !!window.__lvNoSim; if (lvSim.off) return;          // (the tests turn the simulation off where they compare the table with the quick estimate)
+      lvSim.off = !!window.__lvNoSim; if (lvSim.off) { lvSim.key = null; lvSim.res = {}; lvSim.queue = []; return; }          // (lang-83: off, the results of an earlier run are dropped too: they made the gold order of the tests differ on slow machines)          // (the tests turn the simulation off where they compare the table with the quick estimate)
       if (!window.FIELD_SIM_SRC || typeof Worker === 'undefined') { lvSim.broken = true; return; }
       const me = M.pokemon(spec), key = me ? JSON.stringify([me.id, me.L, me.o, me.moves.map(m => m.id + ':' + m.power), boost]) : null;
       if (key !== lvSim.key) { lvSim.key = key; lvSim.res = {}; lvSim.queue = []; }
