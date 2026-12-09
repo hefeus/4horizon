@@ -5,8 +5,8 @@
 // (https://api.github.com/repos/venom1337idle/4horizon/releases/latest: drafts are never answered). If its version is newer than this one, the window
 // shows an "Update" button; pressing it opens that release's page in the browser, where the new installer is downloaded and run, as before.
 // lang-73: on Windows the press also opens the installer's own link (the asset "4horizon-Setup-<version>.exe" of that release, only from this repository's
-// releases/download/ address), so the browser starts the download at once while the page with the notes is on screen. A Mac or Linux gets the page only
-// (there is no installer for them), and so does Windows when the answer has no such installer.
+// releases/download/ address), so the browser starts the download at once while the page with the notes is on screen. Linux does the same with its
+// AppImage ("4horizon-<version>.AppImage"). A Mac gets the page only (there is no installer for it), and so does any system when the answer has no such file.
 // Nothing is downloaded or installed by the app itself, and nothing is sent but the request (like any web request, GitHub sees the IP address).
 // If GitHub cannot be reached, nothing happens: the button simply does not show.
 // lang-72: when an answer comes, the window is told at once ('update:changed'), so the button shows about 20 s after the start, not up to 10 min later.
@@ -42,10 +42,12 @@ function newer(a, b) {                                                   // is v
   return false;
 }
 const okUrl = u => typeof u === 'string' && u.startsWith(PAGE) && !/[\s"'<>]/.test(u);
-// lang-73: the installer of a release: the asset named exactly "4horizon-Setup-<version>.exe", at this repository's releases/download/ address; else null
+// lang-73: the installer of a release for this system: the asset named exactly "4horizon-Setup-<version>.exe" (Linux: "4horizon-<version>.AppImage"),
+// at this repository's releases/download/ address; else null
+const installerName = ver => (platform() === 'linux' ? '4horizon-' + ver + '.AppImage' : '4horizon-Setup-' + ver + '.exe');
 function installerOf(r, ver) {
   const list = r && Array.isArray(r.assets) ? r.assets.slice(0, 40) : [];
-  const want = '4horizon-Setup-' + ver + '.exe';
+  const want = installerName(ver);
   for (const a of list) {
     if (!a || typeof a !== 'object' || a.name !== want) continue;
     const u = a.browser_download_url;
@@ -83,15 +85,15 @@ function checkSoon() {
   check(); return true;
 }
 
-// what the window shows: this version, whether a newer one is out, and whether pressing Update also starts the installer's download (Windows, with the asset found)
-const installerUse = () => (platform() === 'win32' && !!state.exe);
+// what the window shows: this version, whether a newer one is out, and whether pressing Update also starts the installer's download (Windows or Linux, with the asset found)
+const installerUse = () => ((platform() === 'win32' || platform() === 'linux') && !!state.exe);
 function info() {
   const v = version();
   return { version: v, latest: state.latest, available: !!(state.latest && newer(state.latest, v)), url: state.url, installer: installerUse(), installerFound: !!state.exe,
     checkedSec: state.checkedAt ? Math.round((now() - state.checkedAt) / 1000) : null, error: state.error || null, checks: state.checks };
 }
 
-function open() {                                                         // the page of the newer release, in the browser (only this repository's), then the installer's link on Windows
+function open() {                                                         // the page of the newer release, in the browser (only this repository's), then the installer's link on Windows and Linux
   const i = info();
   if (!i.available) return { ok: false, reason: 'no update' };
   const u = okUrl(i.url) ? i.url : PAGE + 'latest';

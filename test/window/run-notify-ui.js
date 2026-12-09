@@ -18,6 +18,7 @@ const STUB = `
     return Object.assign(JSON.parse(JSON.stringify(c)), { saved: window.__n.saved });
   };
   __bridgeObject.notifyTest = async () => { window.__n.tests++; return true; };
+  __bridgeObject.appQuit = async () => { window.__quits = (window.__quits || 0) + 1; return true; };
   __bridgeObject.startupGet = async () => JSON.parse(JSON.stringify(window.__s.cfg));
   __bridgeObject.startupSet = async p => { window.__s.calls.push(JSON.parse(JSON.stringify(p))); const c = window.__s.cfg; if (typeof p.toTray === 'boolean') { c.toTray = p.toTray; return Object.assign(JSON.parse(JSON.stringify(c)), { saved: window.__s.saved }); }
     if (typeof p.enabled === 'boolean') c.enabled = p.enabled; if (typeof p.hidden === 'boolean' && c.enabled && c.hiddenReady) c.hidden = p.hidden; if (!c.enabled) c.hidden = false;
@@ -155,6 +156,10 @@ const setNum = async (p, id, v) => { await p.fill('#' + id, String(v)); await p.
   await p.click('#btnSettings'); await p.waitForTimeout(250);
   const st1 = await p.evaluate(() => ({ on: document.getElementById('sStartup').checked, hidDis: document.getElementById('sHidden').disabled, note: document.getElementById('sNote').textContent }));
   ok('a main.js that does not know --hidden: the start switch works, "hidden" is locked and the note says to run install-diagnostics.js', st1.on && st1.hidDis && /needs install-diagnostics\.js/.test(st1.note), st1);
+  await p.context().close();
+  p = await open(b, { extraInit: STUB, w: 1400, h: 900 });
+  await p.click('#btnSettings'); await p.waitForTimeout(250); await p.click('#btnQuit'); await p.waitForTimeout(100);
+  ok('Settings › Quit 4horizon asks the main process to quit, once (the way out on Linux desktops with no tray icon)', (await p.evaluate(() => window.__quits)) === 1 && p.errors.length === 0, [await p.evaluate(() => window.__quits), p.errors]);
   await p.context().close();
   p = await open(b, { extraInit: STUB + "window.__s.cfg.supported = false;", w: 1400, h: 900 });
   await p.click('#btnSettings'); await p.waitForTimeout(250);

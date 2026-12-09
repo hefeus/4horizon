@@ -39,10 +39,13 @@ app.on('second-instance', () => {
   }
 });
 
+// Linux reads no .ico file: there the window gets the PNG of the same green bulb
+const windowIcon = path.join(__dirname, process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
 function createWindow() {
   win = new BrowserWindow({
     show: !process.argv.includes('--hidden'),      // started with the PC and hidden in the tray: no window at the start
-    icon: path.join(__dirname, 'icon.ico'),
+    icon: windowIcon,
     width: 1400,
     height: 900,
     webPreferences: {
@@ -50,7 +53,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js')
     }
   });
-  if (typeof win.setIcon === 'function' && !isMac) win.setIcon(path.join(__dirname, 'icon.ico'));      // the green bulb, also on the taskbar button (lang-73: setIcon is Windows and Linux only: on a Mac it stopped the app at the start)
+  if (typeof win.setIcon === 'function' && !isMac) win.setIcon(windowIcon);      // the green bulb, also on the taskbar button (lang-73: setIcon is Windows and Linux only: on a Mac it stopped the app at the start)
 
   // lang-71: Ctrl+B shows or hides the top bar, and F11 turns full screen on and off, wherever the keyboard is (the window, the Summary, a game screen).
   // Only these two keys are taken from the page. (F11 came with Electron's own menu, which is removed: see app.whenReady below.)
@@ -89,8 +92,17 @@ function createWindow() {
     if (!isQuitting) {
       event.preventDefault();
       win.hide();
+      noticeStillRunning();
     }
   });
+}
+
+// Some Linux desktops (GNOME without an extension) show no tray icon: there a closed window seems gone while the app runs on. Once per run, the first close says so.
+let stillRunningNoticed = false;
+function noticeStillRunning() {
+  if (process.platform !== 'linux' || stillRunningNoticed) return;
+  stillRunningNoticed = true;
+  try { notifier.alert('still-running', i18n.t('4horizon is still running'), i18n.t('Closing the window only hides it. To close 4horizon, use Quit 4horizon in Settings, or Quit in the tray menu.')); } catch (e) {}
 }
 
 function toggleWindow() {

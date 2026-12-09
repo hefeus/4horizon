@@ -21,6 +21,14 @@ const use = s => { V._set(s); V._reset(); };
   const old = Buffer.from('S:oldpass').toString('base64');
   d = await V.decrypt(old);
   ok('a password saved by an older version (plain base64): read with the old function, and marked to be saved again the new way', d && d.text === 'oldpass' && d.migrate === true, d);
+  // ---- Linux without a secret store: Electron's "basic_text" encrypts with a fixed password, which is no encryption
+  use(Object.assign({}, oldFns, asyncFns('object'), { getSelectedStorageBackend: () => 'basic_text' }));
+  let threwB = false; try { await V.encrypt('hunter2'); } catch (e) { threwB = /basic_text/.test(e.message); }
+  ok('Linux, no secret store (basic_text): encryption counts as NOT available and encrypt refuses, so no password is saved', (await V.available()) === false && threwB && /basic_text/.test(V.info().lastError), V.info());
+  use(Object.assign({}, oldFns, asyncFns('object'), { getSelectedStorageBackend: () => 'gnome_libsecret' }));
+  ok('...with GNOME Keyring (gnome_libsecret) or KWallet it is available and saves as before', (await V.available()) === true && (await V.encrypt('x')).startsWith('a1:'));
+  use(Object.assign({}, oldFns, asyncFns('object'), { getSelectedStorageBackend: () => { throw new Error('not on this system'); } }));
+  ok('...and a getSelectedStorageBackend that throws (not Linux) changes nothing', (await V.available()) === true);
   // ---- the async answer as plain text
   use(Object.assign({}, oldFns, asyncFns('string')));
   d = await V.decrypt(await V.encrypt('x1'));

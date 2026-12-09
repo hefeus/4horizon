@@ -17,6 +17,8 @@ ok('installed for the user only (no administrator), the folder can be chosen, St
 ok('scripts: npm run dist builds it, npm run pack makes the folder only', pkg.scripts.dist === 'electron-builder --win' && pkg.scripts.pack === 'electron-builder --win --dir');
 ok('lang-58: before each build ("predist", run by npm by itself) the old installers in dist/ are removed, so it only holds the latest', pkg.scripts.predist === 'node tools/clean-dist.js');
 ok('lang-62: after a build ("postdist") a last line says it is done and where the installer is', pkg.scripts.postdist === 'node tools/dist-done.js');
+ok('Linux: an AppImage (64-bit) with the PNG icon (Linux cannot read .ico), named 4horizon-<version>.AppImage, in the Game category', b.linux && b.linux.target[0].target === 'AppImage' && b.linux.target[0].arch.join() === 'x64' && b.linux.icon === 'icon.png' && b.linux.artifactName === '4horizon-${version}.AppImage' && b.linux.category === 'Game', b.linux);
+ok('...npm run dist:linux builds it (dist/ emptied before, a last line after), npm run pack:linux makes the folder only', pkg.scripts['dist:linux'] === 'electron-builder --linux' && pkg.scripts['predist:linux'] === 'node tools/clean-dist.js' && pkg.scripts['postdist:linux'] === 'node tools/dist-done.js linux' && pkg.scripts['pack:linux'] === 'electron-builder --linux --dir', pkg.scripts);
 ok('electron-builder and Electron are development packages (Electron is built into the installer, it is not a dependency of the app)', pkg.devDependencies && pkg.devDependencies['electron-builder'] && pkg.devDependencies.electron && !pkg.dependencies);
 ok('releases go to GitHub as a DRAFT (checked by hand before they are published)', b.publish && b.publish.provider === 'github' && b.publish.owner === 'venom1337idle' && b.publish.repo === '4horizon' && b.publish.releaseType === 'draft', b.publish);
 
@@ -50,4 +52,5 @@ ok('every console-message listener takes ONE parameter (the new event; no deprec
 // the GitHub workflow that builds a release
 const wf = fs.existsSync('.github/workflows/release.yml') ? fs.readFileSync('.github/workflows/release.yml', 'utf8') : (fs.existsSync('../.github/workflows/release.yml') ? fs.readFileSync('../.github/workflows/release.yml', 'utf8') : null);
 ok('the release workflow (when it is part of the folder): on a version tag, on Windows, publishes with GitHub\u2019s own token', wf === null || (/tags: \['v\*'\]/.test(wf) && /runs-on: windows-latest/.test(wf) && /electron-builder --win --publish always/.test(wf) && /GH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}/.test(wf)));
+ok('...and on Linux, after the Windows job (one draft per tag), into the same release', wf === null || (/runs-on: ubuntu-latest/.test(wf) && /needs: windows/.test(wf) && /electron-builder --linux --publish always/.test(wf)));
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

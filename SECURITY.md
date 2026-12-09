@@ -24,7 +24,7 @@ Only the latest version is looked after.
 - Everything that comes from the game and is shown (names, items, messages) is escaped before it is put in the page.
 
 **Saved logins** (`accounts.js`)
-- Passwords are encrypted with Electron's `safeStorage` (Windows DPAPI, tied to your Windows user). Without encryption, no password is saved.
+- Passwords are encrypted with Electron's `safeStorage` (Windows DPAPI, tied to your Windows user; on Linux, the system keyring: GNOME Keyring or KWallet). Without encryption, no password is saved: on Linux this includes Electron's `basic_text` fallback, which uses a fixed password.
 - They are never written in plain text, never logged, and never sent to the app's window; they are typed into the game's own login form by the main process.
 
 **Your data** (`datadir.js`)

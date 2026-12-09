@@ -27,7 +27,7 @@ GitHub: https://github.com/venom1337idle/4horizon
 
 ## Install
 
-You need **Windows 10 or 11** (64-bit). Other systems are not tested.
+You need **Windows 10 or 11** (64-bit) or a 64-bit (x64) **Linux**.
 
 ### The easy way: the installer
 
@@ -37,6 +37,17 @@ You need **Windows 10 or 11** (64-bit). Other systems are not tested.
 
 **To update**: when a new version is out, an **Update** button shows at the top of the window, next to the version number; it opens the new version's page. Download the new installer and run it: your settings, history and saved logins are kept.
 **To uninstall**: Windows Settings › Apps › 4horizon. Your settings, history and saved logins stay in `%APPDATA%\4horizon`; delete that folder too if you want them gone.
+
+### Linux: the AppImage
+
+1. Download **`4horizon-x.y.z.AppImage`** from the [Releases page](https://github.com/venom1337idle/4horizon/releases/latest).
+2. Make it executable (`chmod +x 4horizon-x.y.z.AppImage`, or Properties › Allow executing file as program) and open it. Nothing to install.
+3. If it does not open and mentions FUSE, install the `libfuse2` package (on Ubuntu 24.04: `libfuse2t64`).
+
+**Saved logins on Linux**: passwords are encrypted by the system keyring (GNOME Keyring or KWallet). Without a keyring, passwords are not saved.
+**Tray**: GNOME shows the tray icon only with the *AppIndicator* extension. Without it, closing the window only hides it: open 4horizon again to bring it back, or use **Quit 4horizon** in Settings.
+**Start with the PC** writes `~/.config/autostart/4horizon.desktop`, which GNOME, KDE and XFCE open at sign-in.
+**To update**: the **Update** button downloads the new AppImage; make it executable and open it. **To uninstall**: delete the `.AppImage` file. Your data stays in `~/.config/4horizon`.
 
 ### From the source code
 
@@ -85,7 +96,7 @@ Open **Settings › Diagnostics**, look at the self-check, then copy the **repor
 ## For developers
 
 - `npm test` runs every test (about 50 suites): see [test/README.md](test/README.md).
-- `npm run dist` builds the Windows installer into `dist/` (on Windows). Pushing a version tag (`git tag v1.0.0`, `git push --tags`) makes GitHub build it and put it in a draft release.
+- `npm run dist` builds the Windows installer into `dist/` (on Windows); `npm run dist:linux` builds the AppImage (on Linux). Pushing a version tag (`git tag v1.0.0`, `git push --tags`) makes GitHub build both and put them in a draft release.
 - The texts: English in the code, Portuguese in `test/window/pt/`: see [test/README.md](test/README.md).
 - The game data files (`hunt-data.js`, `game-data.json`) and how they are built: see [tools/README.md](tools/README.md).
 

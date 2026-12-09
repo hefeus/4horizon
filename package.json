@@ -9,7 +9,11 @@
     "predist": "node tools/clean-dist.js",
     "dist": "electron-builder --win",
     "postdist": "node tools/dist-done.js",
-    "pack": "electron-builder --win --dir"
+    "pack": "electron-builder --win --dir",
+    "predist:linux": "node tools/clean-dist.js",
+    "dist:linux": "electron-builder --linux",
+    "postdist:linux": "node tools/dist-done.js linux",
+    "pack:linux": "electron-builder --linux --dir"
   },
   "repository": {
     "type": "git",
@@ -74,6 +78,19 @@
       "shortcutName": "4horizon",
       "artifactName": "4horizon-Setup-${version}.exe",
       "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.png",
+      "category": "Game",
+      "artifactName": "4horizon-${version}.AppImage"
     },
     "publish": {
       "provider": "github",

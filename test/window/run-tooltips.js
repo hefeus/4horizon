@@ -19,9 +19,9 @@ const hoverInfo = async (p, sel) => { await infoOf(p, sel).scrollIntoViewIfNeede
   await p.mouse.move(5, 5); await p.waitForTimeout(100);
   ok('nothing is shown when Settings opens', !(await tipState(p)).shown);
   const vis = await p.evaluate(() => Array.from(document.querySelectorAll('#settingsModal .sd')).filter(e => e.offsetParent !== null).length);
-  ok('the descriptions are not written under the settings (none of the 23 is visible)', vis === 0 && (await p.locator('#settingsModal .sd').count()) === 23, vis);
+  ok('the descriptions are not written under the settings (none of the 24 is visible)', vis === 0 && (await p.locator('#settingsModal .sd').count()) === 24, vis);
   const infos = await p.evaluate(() => Array.from(document.querySelectorAll('#settingsModal .info')).map(e => { const r = e.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), glyph: getComputedStyle(e, '::before').content, vis: !!e.offsetParent }; }));
-  ok('every setting that has a description has its own small "i": 22 of them (lang-74: the cards; 23 descriptions, Accounts has no "i" as its button is the name, and the History card has one), all visible and 16 x 16 px', infos.length === 22 && infos.every(i => i.vis && i.w === 16 && i.h === 16 && i.glyph === '"i"'), infos.slice(0, 2));
+  ok('every setting that has a description has its own small "i": 22 of them (lang-74: the cards; 24 descriptions, Accounts and Quit have no "i" as their button is the name, and the History card has one), all visible and 16 x 16 px', infos.length === 22 && infos.every(i => i.vis && i.w === 16 && i.h === 16 && i.glyph === '"i"'), infos.slice(0, 2));
 
   // the bug: the tooltip must not show for anything else in the settings
   const tr = await p.locator('#settingsModal .srow', { has: p.locator('#langSel') }).first().boundingBox();

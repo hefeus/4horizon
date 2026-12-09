@@ -63,4 +63,6 @@ INDIRECT = {
   'Send test notification': 'Enviar notificação de teste',
   'Open notification settings': 'Abrir configurações de notificações',
   'Quit': 'Sair',
+  '4horizon is still running': 'O 4horizon continua rodando',          # Linux: the first close of the window (main.js)
+  'Closing the window only hides it. To close 4horizon, use Quit 4horizon in Settings, or Quit in the tray menu.': 'Fechar a janela só a esconde. Para fechar o 4horizon, use Sair do 4horizon nas Configurações, ou Sair no menu da bandeja.',
 }

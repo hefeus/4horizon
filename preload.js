@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('bridge', {
   notifyTest: () => ipcRenderer.invoke('notify:test'),
   startupGet: () => ipcRenderer.invoke('startup:get'),
   startupSet: (p) => ipcRenderer.invoke('startup:set', p),
+  appQuit: () => ipcRenderer.invoke('app:quit'),
   gpuGet: () => ipcRenderer.invoke('gpu:get'),
   gpuSet: (disable) => ipcRenderer.invoke('gpu:set', disable),
   lightGet: () => ipcRenderer.invoke('light:get'),                        // lang-70: Settings › Light mode

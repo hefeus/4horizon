@@ -49,8 +49,17 @@ const answer = r => U._setFetch(() => (r instanceof Error ? Promise.reject(r) : 
     'https://github.com/venom1337idle/4horizon/releases/download/v9.9.9/4horizon-Setup-9.9.9.exe"', 'https://github.com/venom1337idle/4horizon/releases/download/v9.9.9/x/../4horizon-Setup-9.9.9.exe', 42, null
   ].every(u => U.installerOf(REL([{ name: '4horizon-Setup-9.9.9.exe', browser_download_url: u }]), '9.9.9') === null) && U.installerOf(REL([{ name: '4horizon-Setup-9.9.9.exe', browser_download_url: 'https://github.com/venom1337idle/4horizon/releases/download/v9.9.9/other.exe' }]), '9.9.9') === null && U.installerOf(REL('nope'), '9.9.9') === null && U.installerOf(REL(null), '9.9.9') === null);
   U._setPlatform(() => 'darwin'); U._reset(); answer(REL(GOOD)); await U.check(); n0 = opened.length; r = U.open();
-  ok('on a Mac (and Linux) the page only, even with the installer found: there is no installer for them', r.ok === true && r.installer === false && opened.length === n0 + 1 && opened[n0] === PG && U.info().installer === false && U.info().installerFound === true, [r, opened.slice(n0)]);
-  U._setPlatform(() => 'linux'); ok('...Linux too', (U.open(), U.info().installer === false));
+  ok('on a Mac the page only, even with the installer found: there is no installer for it', r.ok === true && r.installer === false && opened.length === n0 + 1 && opened[n0] === PG && U.info().installer === false && U.info().installerFound === true, [r, opened.slice(n0)]);
+  // ---- Linux: the AppImage of the release, the same way as the Windows installer
+  const APPIMAGE = 'https://github.com/venom1337idle/4horizon/releases/download/v9.9.9/4horizon-9.9.9.AppImage';
+  const BOTH = GOOD.concat([{ name: 'latest-linux.yml', browser_download_url: 'https://github.com/venom1337idle/4horizon/releases/download/v9.9.9/latest-linux.yml' }, { name: '4horizon-9.9.9.AppImage', browser_download_url: APPIMAGE }]);
+  U._setPlatform(() => 'linux'); U._reset(); answer(REL(GOOD)); await U.check(); n0 = opened.length; r = U.open();
+  ok('Linux, a release with the Windows installer only: the page only (the .exe is never offered on Linux)', r.ok === true && r.installer === false && opened.length === n0 + 1 && opened[n0] === PG && U.info().installerFound === false, [r, opened.slice(n0)]);
+  U._reset(); answer(REL(BOTH)); await U.check(); n0 = opened.length; r = U.open();
+  ok('Linux, a release with the AppImage: Update opens the page, THEN the AppImage link (the browser downloads it)', r.ok === true && r.installer === true && opened.length === n0 + 2 && opened[n0] === PG && opened[n0 + 1] === APPIMAGE && U.info().installer === true, [r, opened.slice(n0)]);
+  ok('installerOf on Linux: only the asset named exactly "4horizon-<version>.AppImage", from this repository only', U.installerOf(REL(BOTH), '9.9.9') === APPIMAGE && U.installerOf(REL(BOTH), '9.9.8') === null && U.installerOf(REL([{ name: '4horizon-9.9.9.appimage', browser_download_url: APPIMAGE }]), '9.9.9') === null && U.installerOf(REL([{ name: '4horizon-9.9.9.AppImage', browser_download_url: 'https://github.com/someone/4horizon/releases/download/v9.9.9/4horizon-9.9.9.AppImage' }]), '9.9.9') === null);
+  U._setPlatform(() => 'win32');
+  ok('...and Windows still takes the .exe from the same release, never the AppImage', U.installerOf(REL(BOTH), '9.9.9') === EXE);
   U._setPlatform(() => 'win32');
   const realOpen = electron.shell.openExternal; let calls = 0; electron.shell.openExternal = u => { calls++; if (calls === 2) throw new Error('no browser'); opened.push(u); return Promise.resolve(); };
   U._reset(); answer(REL(GOOD)); await U.check(); r = U.open(); electron.shell.openExternal = realOpen;
@@ -90,9 +99,9 @@ const answer = r => U._setFetch(() => (r instanceof Error ? Promise.reject(r) : 
   ok('report: UPDATES, this version and the latest, "a NEWER version is out" when there is one', /UPDATES \(GitHub is asked for the latest release shortly after the start, every hour, and when the window comes back\)\n  this version 1\.0\.2 · latest release 1\.0\.3 · a NEWER version is out \(the Update button shows\) · checked 5 s ago/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5 })));
   ok('...up to date; not checked yet; a failed check with its reason', /latest release 1\.0\.2 · up to date/.test(rep({ version: '1.0.2', latest: '1.0.2', available: false, checkedSec: 60 })) && /latest release not known yet · up to date · checked not yet/.test(rep({ version: '1.0.2', latest: null, available: false, checkedSec: null })) && /last check failed: no answer in 10 s/.test(rep({ version: '1.0.2', latest: null, available: false, checkedSec: 30, error: 'no answer in 10 s' })));
   ok('an older app without updates.js: no UPDATES section', rep(undefined).indexOf('UPDATES') < 0);
-  ok('report (lang-73): "installer link: found · the Update button also downloads it" (Windows), "not used here (not Windows)", "not found · the Update button opens the page only"; nothing before the first answer',
+  ok('report (lang-73): "installer link: found · the Update button also downloads it" (Windows), "not used here (not Windows or Linux)", "not found · the Update button opens the page only"; nothing before the first answer',
     /installer link: found · the Update button also downloads it/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, installer: true, installerFound: true })) &&
-    /installer link: found · not used here \(not Windows\)/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, installer: false, installerFound: true })) &&
+    /installer link: found · not used here \(not Windows or Linux\)/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, installer: false, installerFound: true })) &&
     /installer link: not found · the Update button opens the page only/.test(rep({ version: '1.0.2', latest: '1.0.3', available: true, checkedSec: 5, installer: false, installerFound: false })) &&
     !/installer link/.test(rep({ version: '1.0.2', latest: null, available: false, checkedSec: null, installer: false, installerFound: false })) && !/installer link/.test(rep({ version: '1.0.2', latest: '1.0.2', available: false, checkedSec: 5 })));
   const dsrc = require('fs').readFileSync('diag.js', 'utf8');
