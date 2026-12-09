@@ -6,7 +6,7 @@
 const has = (o, keys) => o && typeof o === 'object' && keys.every(k => k in o);
 const arrays = (M, keys) => Object.keys(M).filter(k => Array.isArray(M[k]) && M[k].length && has(M[k][0], keys)).sort((a, b) => M[b].length - M[a].length);
 const fns = M => Object.keys(M).filter(k => typeof M[k] === 'function');
-const tryCall = (f, x) => { try { return f(x); } catch (e) { return undefined; } };
+const tryCall = (f, x) => { try { const r = f(x); if (r && typeof r.then === 'function') { r.then(() => {}, () => {}); return undefined; } return r; } catch (e) { return undefined; } };          // (a function that loads something later, like the game's map files since 2026-12-08, is not one we look for: its promise is let go quietly)
 
 export async function loadGame(path = './game-data.mjs') {
   const M = await import(path);
@@ -45,7 +45,8 @@ export async function loadGame(path = './game-data.mjs') {
   // that say whether a move must be aimed in a line (true for beams and missiles that need one) and how wide that line is (0 = one tile).
   // The line pair is recognised together: a move with a width above 0 always needs a line.
   const mapped = hunts.filter(h => h.map);
-  names.mapOf = mapped.length ? need('the function that gives the map of a hunt', fns(M).filter(k => mapped.slice(0, 8).every(h => { const r = tryCall(M[k], h.map); return has(r, ['cols', 'rows', 'tiles']); }))) : null;
+  // (2026-12-08: the game moved its maps into files of their own, loaded when needed: then there is no such function, and build-hunts.mjs keeps the maps it already has)
+  names.mapOf = fns(M).filter(k => mapped.length && mapped.slice(0, 8).every(h => { const r = tryCall(M[k], h.map); return has(r, ['cols', 'rows', 'tiles']); }))[0] || null;
   const mids = moves.map(m => m.id), out = k => mids.map(id => tryCall(M[k], id));
   const bools = fns(M).filter(k => { const r = out(k); return r.every(x => typeof x === 'boolean') && r.some(x => x) && r.some(x => !x); });
   const widths = fns(M).filter(k => { const r = out(k); return r.every(x => Number.isInteger(x) && x >= 0) && r.some(x => x > 0); });

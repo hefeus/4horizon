@@ -1,4 +1,4 @@
-import { writeFileSync } from 'fs';
+import { writeFileSync, readFileSync } from 'fs';
 import { loadGame } from './game-exports.mjs';
 import { chartFor } from './type-chart.mjs';
 import { createRequire } from 'module';
@@ -64,10 +64,18 @@ const out = [];
 
 // lang-82, the Leveling tool's field simulation: every hunt's map, ready to use (start tile found, closed-off pockets walled), only walls
 // kept, packed as run lengths (FIELD_SIM.packMap). Hunts with a drawn map share it; a hunt without one gets the map the game makes from its id.
+// Since the game's update of 2026-12-08 its drawn maps are in files of their own (loaded when a hunt opens), not in its data module: then the maps
+// already in hunt-data.js are kept (a map does not change with a data update); a hunt on a map that is not there yet stops the build and says which.
 const maps = {};
+let oldMaps = null;
+const keptMaps = () => { if (oldMaps === null) { oldMaps = {}; try { const t = readFileSync('hunt-data.js', 'utf8'); oldMaps = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)).maps || {}; } catch (e) { oldMaps = {}; } } return oldMaps; };
 const mapKey = h => {
   const key = h.map ? h.map : 'gen:' + h.id;
-  if (!maps[key]) maps[key] = FS.packMap(h.map ? FS.drawnMap(g.mapOf(h.map), cfg.population.minEntranceScore) : FS.generatedMap(h.id, h.theme));
+  if (maps[key]) return key;
+  if (!h.map) maps[key] = FS.packMap(FS.generatedMap(h.id, h.theme));
+  else if (g.mapOf) maps[key] = FS.packMap(FS.drawnMap(g.mapOf(h.map), cfg.population.minEntranceScore));
+  else if (keptMaps()[key]) maps[key] = keptMaps()[key];
+  else throw new Error('the map "' + h.map + '" of the hunt ' + h.id + ' is new: it is not in hunt-data.js yet and the game keeps its maps in files of their own now (see tools/README.md)');
   return key;
 };
 
