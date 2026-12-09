@@ -1202,7 +1202,8 @@
         build: UI_BUILD,
         bridge: { diagGet: !!api.diagGet, diagProbe: !!api.diagProbe, diagCopy: !!api.diagCopy, accountsGet: !!api.accountsGet, accountsLogin: !!api.accountsLogin, notifyGet: !!api.notifyGet, notifySet: !!api.notifySet, startupSet: !!api.startupSet, analyzerToggle: !!api.analyzerToggle, navGo: !!api.navGo, navHunt: !!api.navHunt, economySet: !!api.economySet, getHistory: !!api.getHistory, onStats: !!api.onStats },
         lastLogin: lastLogin ? { ageSec: age(lastLogin.at), results: lastLogin.results } : null,
-        errors: uiErrors.map(x => ({ ageSec: age(x.t), msg: x.msg })), statsAgeSec: statsAge, names: names, panels: PANELS
+        errors: uiErrors.map(x => ({ ageSec: age(x.t), msg: x.msg })), statsAgeSec: statsAge, names: names, panels: PANELS,
+        lvAlert: window.__lvAlertDiag ? window.__lvAlertDiag() : null          // lang-83: the best-hunt alert
       };
       return { main: main, dash: dashData, ui: ui };
     }
@@ -1560,7 +1561,7 @@
     // lang-82 (owner): each account keeps its own view: XP or Gold, the item and its sort, the ball picked in Gold mode (the Pok\u00e9mon, the level field
     // and the day arrows are not kept: it opens on the Pok\u00e9mon hunting, at its level, today). An account never opened yet starts as the last setting of all.
     // lang-83: what the best-hunt alert keeps for each account (LEVELING.alertStep: the last best, the hunt of the last alert, the alert not seen yet)
-    const lvAl = { st: store.get('lvAlert', {}), slot: null, day: null, busy: false };
+    const lvAl = { st: store.get('lvAlert', {}), slot: null, day: null, busy: false, diag: { runs: 0, lastAt: null, skip: { off: 0, economy: 0, light: 0 }, acc: {} } };          // (diag: what the last check found, for the Diagnostics report)
     const lvView = () => store.get('lvView', {});
     function lvViewSave() { if (!lv.n) return; const v = lvView(); v[lv.n] = { goal: lv.goal, item: lv.item || null, sort: lv.sort, ball: lv.ball || null }; store.set('lvView', v); store.set('lvGoal', lv.goal); store.set('lvSort', lv.sort); }
     function lvViewLoad(n) { const v = lvView()[n]; if (!v) { lv.item = null; return; } lv.goal = v.goal === 'gold' ? 'gold' : 'xp'; lv.item = typeof v.item === 'string' ? v.item : null; lv.sort = v.sort === 'item' ? 'item' : 'xp'; lv.ball = typeof v.ball === 'string' ? v.ball : null; }
@@ -1900,10 +1901,12 @@
       });
     }
     async function lvAlertOne(n, M, day) {
-      const live = liveState[n] || {}; if (!live.huntId) return;
+      const live = liveState[n] || {}, note = x => { lvAl.diag.acc[n] = x; };
+      if (!live.huntId) return note({ skip: 'no hunt seen on this account' });
       let r = null; try { r = api.rosterGet ? await api.rosterGet(n, null) : null; } catch (e) { r = null; }
-      if (!r || !Array.isArray(r.pokemon) || (r.party || 1) > 1) return;
-      const mon = r.activeMon || r.pokemon.find(m => String(m.id) === String(r.activeId)); if (!mon) return;
+      if (!r || !Array.isArray(r.pokemon)) return note({ skip: 'its Pok\u00e9mon not read yet' });
+      if ((r.party || 1) > 1) return note({ skip: 'in a party of ' + r.party });
+      const mon = r.activeMon || r.pokemon.find(m => String(m.id) === String(r.activeId)); if (!mon) return note({ skip: 'the Pok\u00e9mon hunting is not known' });
       const vipOn = live.vip === true || !!(r.kill && r.kill.bonus && r.kill.bonus.vip > 0), rr = Object.assign({}, r);
       if (r.kill && r.kill.bonus) { const b = {}; Object.keys(r.kill.bonus).forEach(k => { if (!/boost|potion/i.test(k)) b[k] = r.kill.bonus[k]; }); rr.kill = Object.assign({}, r.kill, { bonus: b }); }
       const B = lvBoni(rr, M, vipOn), spec = { speciesId: mon.speciesId, level: mon.level || 1, quality: mon.quality, growth: mon.growth, shiny: mon.shiny, tms: mon.tms };
@@ -1912,11 +1915,18 @@
       [live.huntId, prev.told].forEach(id => { if (id && want.indexOf(id) < 0) want.push(id); });
       const sim = await lvAlertSim(M, spec, want), res = sim ? M.rank(spec, opts(sim)) : quick;
       const row = id => (id ? res.rows.find(h => h.id === id && h.reach !== false) : null) || null, best = res.daily.find(h => h.reach !== false), cur = row(live.huntId), told = row(prev.told);
-      lvAl.st[n] = LEVELING.alertStep(prev, { best: best ? { id: best.id, name: best.name, xph: best.xph } : null, cur: cur ? { id: cur.id, xph: cur.xph } : null, told: told ? { id: told.id, xph: told.xph } : null, at: Date.now() });
+      const at = Date.now(), next = LEVELING.alertStep(prev, { best: best ? { id: best.id, name: best.name, xph: best.xph } : null, cur: cur ? { id: cur.id, xph: cur.xph } : null, told: told ? { id: told.id, xph: told.xph } : null, at: at });
+      lvAl.st[n] = next;
+      // what this check found, and why it did or did not light the !
+      const gain = best && cur && cur.xph > 0 ? Math.round((best.xph / cur.xph - 1) * 100) : null, isNew = !!(next.flag && next.flag !== prev.flag);          // (alertStep keeps the same object for an alert it did not change)
+      const why = !best ? 'no daily-type hunt within reach' : !cur ? 'the hunt it is on is out of reach or not a hunt of the data' : best.id === cur.id ? 'it is on the best one' : isNew ? 'alert' :
+        !(best.xph >= cur.xph * (1 + LEVELING.ALERT_GAIN)) ? 'under ' + Math.round(LEVELING.ALERT_GAIN * 100) + '%' : best.id === prev.best ? 'the same best as at the last check' : 'not ' + Math.round(LEVELING.ALERT_GAIN * 100) + '% above the hunt of the last alert';
+      note({ best: best ? { name: best.name, xph: Math.round(best.xph), sim: !!best.sim } : null, cur: cur ? { name: cur.name, xph: Math.round(cur.xph), sim: !!cur.sim } : { name: live.huntId }, gain: gain, why: why, flag: next.flag ? { name: next.flag.name, pct: next.flag.pct } : null, simOn: !!sim });
     }
     async function lvAlertCheck() {
-      if (lvAl.busy || !lvAlertOn() || eco.on || lightOn) return false;
-      lvAl.busy = true;
+      if (lvAl.busy) return false;
+      if (!lvAlertOn() || eco.on || lightOn) { lvAl.diag.skip[!lvAlertOn() ? 'off' : eco.on ? 'economy' : 'light']++; return false; }
+      lvAl.busy = true; lvAl.diag.runs++; lvAl.diag.lastAt = Date.now(); lvAl.diag.acc = {};
       try {
         const D = await lvData(); if (!D || !window.LEVELING) return false;
         if (!lv.model) lv.model = LEVELING.make(D);
@@ -1941,6 +1951,9 @@
     S_('sLvAlert').checked = lvAlertOn();
     S_('sLvAlert').onchange = () => { store.set('lvAlertOn', S_('sLvAlert').checked); lvAlertShow(); };
     setInterval(lvAlertTick, 60000); setTimeout(lvAlertTick, 5000);
+    // lang-83: for the Diagnostics report: the switch, the last check and what it found on each account (hunt names and XP an hour, no character names)
+    window.__lvAlertDiag = () => { const d = lvAl.diag, acc = []; for (let n = 1; n <= PANELS; n++) { const s = lvAl.st[n] || {}; if (d.acc[n] || s.flag) acc.push(Object.assign({ n: n, waiting: s.flag ? { name: s.flag.name, pct: s.flag.pct } : null }, d.acc[n] || {})); }
+      return { on: lvAlertOn(), runs: d.runs, lastAgeSec: d.lastAt ? Math.round((Date.now() - d.lastAt) / 1000) : null, skip: Object.assign({}, d.skip), clockNoted: lvAl.slot !== null, accounts: acc }; };
     window.__lvAlert = { check: lvAlertCheck, tick: lvAlertTick, state: () => JSON.parse(JSON.stringify(lvAl.st)), show: lvAlertShow, clock: set => { if (set) { lvAl.slot = set[0]; lvAl.day = set[1]; } return [lvAl.slot, lvAl.day]; }, reset: () => { lvAl.st = {}; lvAlertSave(); lvAlertShow(); } };          // (the tests)
     window.__lvRender = lvRender;
     // lang-82 (owner): while Leveling is open, expanding another account's screen shows that account in it too (choosing an account in Leveling does not change the screens)

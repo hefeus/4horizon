@@ -402,4 +402,20 @@ ok('"Hide character names" does not leave a name in the combat lines either', !/
   ok('...nor the line of the hunts kept (an older dashboard does not send it either: no line)', rs.report.indexOf('Hunts kept') < 0);
 }
 
+// ---------------------------------------------------------------- lang-83: the best-hunt alert in the LEVELING TOOL section
+{
+  const AL = { on: true, runs: 2, lastAgeSec: 1500, skip: { off: 0, economy: 1, light: 0 }, clockNoted: true, accounts: [
+    { n: 1, skip: 'in a party of 3', waiting: null },
+    { n: 3, best: { name: 'Toca dos Croagunk', xph: 9120000, sim: true }, cur: { name: 'Gelo 300', xph: 8820000, sim: true }, gain: 3, why: 'under 5%', flag: null, simOn: true, waiting: null },
+    { n: 4, best: { name: 'Lamaçal dos Skorupi', xph: 18900000, sim: true }, cur: { name: 'Toca dos Croagunk', xph: 16800000, sim: false }, gain: 13, why: 'alert', flag: { name: 'Lamaçal dos Skorupi', pct: 13 }, simOn: true, waiting: { name: 'Lamaçal dos Skorupi', pct: 13 } }] };
+  const rep = run(d => { d.main.roster = []; d.ui.lvAlert = AL; }, { hideNames: true }).report, line = re => rep.split('\n').find(l => re.test(l)) || '';
+  ok('best-hunt alert: one line with the switch, the last check (and how many ran) and the checks skipped by mode', /^  best-hunt alert: switch on · last check 25 min ago \(2 since the app started\) · checks skipped: 1 \(switch off 0, economy mode 1, light mode 0\)$/.test(line(/best-hunt alert/)), line(/best-hunt alert/));
+  ok('...an account not checked says why (a party); the names are hidden here, as the report\u2019s option does', /^      Account 1: not checked: in a party of 3$/.test(line(/Account 1: not checked/)), line(/Account 1: not/));
+  ok('...a checked account: the best daily-type hunt and where it is, their XP an hour, the gain and why no alert', line(/Account 3: best/) === '      Account 3: best daily-type hunt Toca dos Croagunk 9.12M XP/h · on Gelo 300 8.82M XP/h · +3% · no alert: under 5%', line(/Account 3: best/));
+  ok('...an alert lit, a number from the quick estimate marked, and the ! still waiting on the button', line(/Account 4: best/) === '      Account 4: best daily-type hunt Lamaçal dos Skorupi 18.90M XP/h · on Toca dos Croagunk 16.80M XP/h (quick estimate) · +13% · ALERT lit · ! on the button: Lamaçal dos Skorupi +13% (not seen yet)', line(/Account 4: best/));
+  const none = run(d => { d.main.roster = []; d.ui.lvAlert = { on: false, runs: 0, lastAgeSec: null, skip: {}, clockNoted: true, accounts: [] }; }).report;
+  ok('...no check yet, the switch off: said so', /best-hunt alert: switch OFF · no check yet since the app started \(the first is at the next even hour or day change\)/.test(none), none.split('\n').find(l => /best-hunt/.test(l)));
+  ok('...an older window (no alert data): no such line', !/best-hunt alert/.test(run(d => { d.main.roster = []; }).report));
+}
+
 console.log = out; out('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

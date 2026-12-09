@@ -74,5 +74,16 @@ const HUNTS = `<div id="hp" style="position:fixed;left:22px;top:117px;width:1068
   ok('never pressed since the start: no GAME CHECK section', D.analyse({ main: { meta: {}, selftest: null }, ui: {} }).report.indexOf('GAME CHECK') < 0);
   const dsrc = require('fs').readFileSync('diag.js', 'utf8');
   ok('diag.js answers "diag:selftest" (only its own window), sends the result to the report, and its self-check knows selftest.js', /ipcMain\.handle\('diag:selftest'/.test(dsrc) && /out\.selftest = require\('\.\/selftest'\)\.info\(\)/.test(dsrc) && /\['selftest\.js', 'Check the game/.test(dsrc) && /diagSelfTest: \(\) => ipcRenderer\.invoke\('diag:selftest'\)/.test(require('fs').readFileSync('preload.js', 'utf8')));
+  // lang-83 (privacy): the list of icons takes only the game's own pictures, and none in the chat, a party, the friends list or the player card
+  const ICON = (src, word) => `<span style="display:inline-block;margin:4px"><img src="${src}" width="24" height="24" style="display:block;background:#333"><span>${word}</span></span>`;
+  const p9 = await mk(page(menu(ALL) + `<div class="hud"><div class="toolbar-wrap" style="position:fixed;top:60px;left:300px">${ICON('/ui/hunts-map.png?v=1', 'hunts')}${ICON('/ui/bag.png?v=1', 'mochila')}</div>
+    <section class="trainer-card frame" style="position:fixed;top:120px;left:10px">${ICON('/ui/vip.png?v=1', 'Trainerzinho VIP')}</section>
+    <section class="chat frame" style="position:fixed;top:300px;left:10px">${ICON('/ui/twitch.svg?v=1', '21:47 OutroJogador[809]: oi')}</section>
+    <div class="party-list" style="position:fixed;top:420px;left:10px">${ICON('/ui/party.png?v=1', 'Amigodaparty')}</div>
+    <div class="helper" style="position:fixed;top:520px;left:10px">${ICON('https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/friend-ball.png', 'guifra')}</div></div>`));
+  await ST.run([{ n: 9, wc: { executeJavaScript: code => p9.evaluate(code) } }]);
+  const I9 = (ST.info().panels[0].boxes || {}).icons || [];
+  ok('icons: the game’s own toolbar pictures are listed with their word', I9.some(x => /^hunts \| \/ui\/hunts-map\.png/.test(x)) && I9.some(x => /^mochila \| \/ui\/bag\.png/.test(x)), I9);
+  ok('...but nothing from the chat (another player’s name and message), a party, the player card, or a picture that is not the game’s', !I9.some(x => /OutroJogador|Amigodaparty|Trainerzinho|guifra|twitch|friend-ball/.test(x)), I9);
   await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAILED ' + e.message + '\n' + e.stack); process.exit(1); });

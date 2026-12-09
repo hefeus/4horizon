@@ -557,6 +557,19 @@
         }
         if (x.hitShape) P('      a hit message: from ' + String(x.hitShape.from).slice(0, 10) + ', to ' + String(x.hitShape.to).slice(0, 10) + ', amount ' + String(x.hitShape.amount).slice(0, 10) + ', targetHp ' + String(x.hitShape.targetHp).slice(0, 10));
       });
+      // lang-83: the best-hunt alert (the ! on the Leveling button): the switch, the last check, and on each account what it found and why it lit the ! or not
+      if (ui.lvAlert) {
+        const A = ui.lvAlert, sk = A.skip || {}, M2 = v => (typeof v === 'number' && isFinite(v) ? (v / 1e6).toFixed(2) + 'M' : '?'), hn = v => String(v === undefined || v === null ? '?' : v).slice(0, 50);
+        P('  best-hunt alert: switch ' + (A.on ? 'on' : 'OFF') + ' \u00b7 ' + (A.runs ? 'last check ' + ago(A.lastAgeSec) + ' (' + A.runs + ' since the app started)' : 'no check yet since the app started (' + (A.clockNoted ? 'the first is at the next even hour or day change' : 'the clock is not read yet') + ')') +
+          ' \u00b7 checks skipped: ' + (num(sk.off) + num(sk.economy) + num(sk.light)) + ' (switch off ' + num(sk.off) + ', economy mode ' + num(sk.economy) + ', light mode ' + num(sk.light) + ')');
+        (Array.isArray(A.accounts) ? A.accounts : []).slice(0, 4).forEach(a => {
+          const wait = a.waiting ? ' \u00b7 ! on the button: ' + hn(a.waiting.name) + ' +' + num(a.waiting.pct) + '% (not seen yet)' : '';
+          if (a.skip) { P('      ' + lab(a.n) + ': not checked: ' + hn(a.skip) + wait); return; }
+          if (!a.why) { P('      ' + lab(a.n) + ':' + wait); return; }
+          P('      ' + lab(a.n) + ': best daily-type hunt ' + (a.best ? hn(a.best.name) + ' ' + M2(a.best.xph) + ' XP/h' + (a.best.sim ? '' : ' (quick estimate)') : 'none') + ' \u00b7 on ' + hn(a.cur && a.cur.name) + (a.cur && typeof a.cur.xph === 'number' ? ' ' + M2(a.cur.xph) + ' XP/h' + (a.cur.sim ? '' : ' (quick estimate)') : '') +
+            (typeof a.gain === 'number' ? ' \u00b7 ' + (a.gain >= 0 ? '+' : '') + a.gain + '%' : '') + ' \u00b7 ' + (a.why === 'alert' ? 'ALERT lit' : 'no alert: ' + hn(a.why)) + (a.simOn === false ? ' \u00b7 simulation could not run' : '') + wait);
+        });
+      }
       P();
     }
     if (main && main.streamer !== undefined) {          // lang-71: Streamer mode

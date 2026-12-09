@@ -108,9 +108,14 @@ function selfTestInPage() {
       });
       // a general fallback: any small <img> that is actually visible, with its alt/title/nearby word (catches top-bar UI icons etc.)
       const closestWord = el => { let e = el; for (let i = 0; e && i < 6; i++, e = e.parentElement) { const t = plain((e.textContent || '').replace(/\s+/g, ' ').trim()); if (t && t.length >= 3 && t.length <= 60) return t.slice(0, 40); } return ''; };
+      // lang-83 (privacy): only the game's own pictures (/ui/, /items/, /types/), and never one in the chat, a party, the friends list or the player card: the word
+      // next to a picture there can be another player's name or message, or the account's own name (the report is shared)
+      const GAME_ART = /^(?:https?:\/\/[^/]+)?\/(?:ui|items|types)\//i, PRIVATE = 'section.chat, [class*="chat"], [class*="party"], [class*="friend"], [class*="social"], [class*="whisper"], [class*="message"], .trainer-card';
       Array.prototype.forEach.call(document.querySelectorAll('img'), img => {
         if (icons.length >= 60) return;
         const src = img.getAttribute('src'); if (!src || seen.has(src) || !SRC_RX.test(src) || /^data:/.test(src) || !shown(img)) return;
+        if (!GAME_ART.test(src)) return;
+        try { if (img.closest(PRIVATE)) return; } catch (e) { return; }
         const r = img.getBoundingClientRect(); if (r.width < 14 || r.width > 96 || r.height < 14 || r.height > 96) return;
         push(img.getAttribute('alt') || img.getAttribute('title') || img.getAttribute('aria-label') || closestWord(img), src);
       });

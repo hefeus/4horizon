@@ -57,6 +57,11 @@ const total = async p => { const row = await p.locator('#hxOut table').first().l
   ok('opening Settings again keeps the dropdown as it was left (open)', (await dd()).exp === 'true' && (await dd()).shown);
   await p.selectOption('#hxRange', '7'); await p.waitForTimeout(80);
   ok('opening Settings again asks for the numbers again (5 kills now)', /Total \+100 10 5 /.test(await total(p)), await total(p));
+  // lang-83 (hardening): account names come from the game: shown as text, never as page code (in the account list and in the table by account)
+  await p.evaluate(() => { const row = { kills: 5, xp: 10, captures: 1, shiny: 0, loot: 100, capture: 0, supplies: 0, ms: 3600000 }; window.__hxBad = 0; window.bridge.getHistory = async () => ({ today: '2026-10-29', now: 0, days: { '2026-10-29': { '<img src=x onerror=window.__hxBad++>': row, 'a&b': row } } }); });
+  await p.click('#setClose'); await p.click('#btnSettings'); await p.waitForTimeout(400);
+  const esc1 = await p.evaluate(() => ({ bad: window.__hxBad, imgs: document.querySelectorAll('#hxOut img, #hxAcc img').length, opts: Array.from(document.querySelectorAll('#hxAcc option')).map(o => o.textContent + '=' + o.value), out: document.getElementById('hxOut') ? document.getElementById('hxOut').textContent : '' }));
+  ok('a name with page code in it is shown as text: no picture is made, nothing runs; the list keeps the name as it is', esc1.bad === 0 && esc1.imgs === 0 && esc1.opts.indexOf('<img src=x onerror=window.__hxBad++>=<img src=x onerror=window.__hxBad++>') >= 0 && esc1.opts.indexOf('a&b=a&b') >= 0 && esc1.out.indexOf('<img src=x') >= 0, esc1);
   await p.evaluate(() => { window.bridge.getHistory = async () => { throw new Error('boom'); }; });
   await p.click('#setClose'); await p.click('#btnSettings'); await p.waitForTimeout(300);
   ok('when the main process cannot give it, the card says "History error: boom"', /History error: boom/.test(await p.locator('#hxMsg').innerText()), await p.locator('#hxMsg').innerText());

@@ -35,7 +35,13 @@ const bar = p => p.evaluate(() => { const b = document.getElementById('btnLevel'
   ok('a new even-hour slot runs the check: account 2 (on a hunt well below the best daily-type one) gets an alert naming it, with the gain', v[2] && v[2].flag && v[2].flag.id === plan.best && v[2].flag.pct === plan.pct && v[2].best === plan.best && v[2].told === plan.best, [v, plan]);
   ok('...account 4 is in a party: not checked; account 1 sent no hunt: not checked', !v[4] && !v[1], v);
   ok('...a ! on the Leveling button, and its tooltip names the account, the hunt and the gain', s.bang === '!' && s.title === 'Leveling: the best hunts for a Pokémon\'s XP\ntrainer2: new best hunt: ' + plan.name + ' (+' + plan.pct + '% Pokémon XP / h)', s);
+  let dg = await p.evaluate(() => window.__lvAlertDiag());
+  const a2 = dg.accounts.find(a => a.n === 2), a4 = dg.accounts.find(a => a.n === 4);
+  ok('for the Diagnostics report: the switch, one check run, and on account 2 the best hunt, where it is, the gain, "alert" and the ! waiting', dg.on && dg.runs === 1 && dg.lastAgeSec !== null && a2 && a2.best.name === plan.name && a2.cur.name && a2.gain === plan.pct && a2.why === 'alert' && a2.waiting && a2.waiting.name === plan.name, dg);
+  ok('...account 4: not checked, in a party of 2; account 1 (no hunt seen): not checked, says so', a4 && a4.skip === 'in a party of 2' && dg.accounts.some(a => a.n === 1 && a.skip === 'no hunt seen on this account'), dg.accounts);
   await p.evaluate(() => window.__lvAlert.check()); v = await p.evaluate(() => window.__lvAlert.state());
+  dg = await p.evaluate(() => window.__lvAlertDiag());
+  ok('...the next check with nothing new: "the same best as at the last check", the ! still waiting', dg.runs === 2 && dg.accounts.find(a => a.n === 2).why === 'the same best as at the last check' && !!dg.accounts.find(a => a.n === 2).waiting, dg.accounts);
   ok('another check with nothing new: the alert stays as it was', v[2].flag && v[2].flag.id === plan.best && v[2].flag.pct === plan.pct, v);
   const kept = await p.evaluate(() => JSON.parse(localStorage.getItem('hg.lvAlert')));
   ok('...kept on this computer (the window storage), so it is still there after a restart', kept && kept[2] && kept[2].flag && kept[2].flag.id === plan.best, kept);
@@ -50,6 +56,8 @@ const bar = p => p.evaluate(() => { const b = document.getElementById('btnLevel'
   await p.evaluate(() => window.__lvAlert.reset());
   const eco = await p.evaluate(() => window.__lvAlert.check()), st = await p.evaluate(() => window.__lvAlert.state());
   ok('in Economy mode no check runs', eco === false && JSON.stringify(st) === '{}', [eco, st]);
+  dg = await p.evaluate(() => window.__lvAlertDiag());
+  ok('...the report counts the checks skipped: 1 with the switch off, 1 in Economy mode', dg.skip.off === 1 && dg.skip.economy === 1 && dg.skip.light === 0, dg.skip);
   await p.evaluate(() => document.getElementById('btnEco').click()); await wait(p);
   await p.evaluate(() => window.__lvAlert.check());
   // opening Leveling: on the account of the alert, its hunt lit, the alert cleared

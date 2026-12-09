@@ -19,6 +19,13 @@ jobs:
         run: npm install
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      # lang-83 (1.1.2 made two drafts: electron-builder 26 uploads the files at the same time, and two of them each created a draft): the draft is made
+      # here first, once, so that every upload of both jobs finds it and goes into it
+      - name: Make the draft release (once)
+        shell: bash
+        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "${GITHUB_REF_NAME#v}" --notes "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build the installer and put it in a draft release
         run: npx electron-builder --win --publish always
         env:

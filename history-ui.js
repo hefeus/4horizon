@@ -31,6 +31,8 @@
   const compact = !!(main.dataset && main.dataset.compact);      // inside Settings: no heading of its own, the tables sit in a dropdown, the note about the numbers is a tooltip
   const OPEN_KEY = '4h.histOpen';
   const readOpen = () => { try { return window.localStorage && window.localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { return false; } };
+  // lang-83 (hardening): the account names come from the game: escaped like every other text from it before they go into the page
+  const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const card = document.createElement('div');
   card.className = 'card';
   card.style.marginTop = '0';
@@ -128,7 +130,7 @@
     const key = list.join('|');
     if (accSel.dataset.key === key) return;
     accSel.dataset.key = key;
-    accSel.innerHTML = '<option value="all">' + t('All accounts') + '</option>' + list.map(n => '<option value="' + n.replace(/"/g, '&quot;') + '">' + n + '</option>').join('');
+    accSel.innerHTML = '<option value="all">' + t('All accounts') + '</option>' + list.map(n => '<option value="' + escH(n) + '">' + escH(n) + '</option>').join('');
     accSel.value = list.indexOf(state.account) >= 0 ? state.account : 'all';
     if (accSel.value !== state.account) state.account = 'all';
   }
@@ -166,7 +168,7 @@
         accTable =
           '<div style="font-size:11px;letter-spacing:1px;color:var(--dim);margin:16px 0 6px">' + t('BY ACCOUNT') + '</div>' +
           '<table><thead><tr><th>' + t('ACCOUNT') + '</th>' + HEAD() + '</tr></thead><tbody>' +
-          accNames.map(n => '<tr><td>' + n + '</td>' + cells(byAcc[n]) + '</tr>').join('') + '</tbody></table>';
+          accNames.map(n => '<tr><td>' + escH(n) + '</td>' + cells(byAcc[n]) + '</tr>').join('') + '</tbody></table>';
       }
     }
 
