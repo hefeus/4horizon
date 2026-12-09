@@ -101,4 +101,10 @@ EXACT = {
   'Reset this account: XP, no item, the ball it uses, the Pokémon hunting at its own level, today (the other accounts are not changed)': 'Restaurar esta conta: XP, sem item, a bola que ela usa, o Pokémon que está caçando no nível dele, hoje (as outras contas não mudam)',
   'Reset this account': 'Restaurar esta conta',
   'latest kill: {real} XP (formula {calc})': 'último abate: {real} EXP (fórmula {calc})',
+  # lang-83: the "new best hunt" alert (the ! on the Leveling button, its switch in Settings)
+  'New best hunt alert': 'Aviso de nova melhor hunt',
+  "Every 2 hours, and when the daily type changes, each account's Pokémon hunting is checked against the daily-type hunts the trainer can enter. When one makes at least 5% more Pokémon XP an hour than where it is, a ! lights on the Leveling button. Not for an account in a party, nor in Economy or Light mode.": 'A cada 2 horas, e quando o tipo do dia muda, o Pokémon que está caçando em cada conta é comparado com as hunts do tipo do dia em que o treinador pode entrar. Quando uma dá pelo menos 5% mais XP de Pokémon por hora do que onde ele está, um ! acende no botão Upar. Não vale para uma conta em party, nem no modo economia ou no modo leve.',
+  '{account}: new best hunt: {hunt} (+{p}% Pokémon XP / h)': '{account}: nova melhor hunt: {hunt} (+{p}% XP de Pokémon / h)',
+  'The new best daily-type hunt the alert found for this account': 'A nova melhor hunt do tipo do dia que o aviso encontrou para esta conta',
+  'new best': 'nova melhor',
 }

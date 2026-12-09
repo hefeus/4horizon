@@ -57,7 +57,8 @@ R.handle(6, 'hunt-session', sess(383 * 100, 100)); ok('...383 a kill on a 359-40
 R.handle(6, 'hunt-session', sess(200 * 100, 100)); ok('...200 a kill: BELOW', /^BELOW/.test(R.info().find(x => x.n === 6).coins.state));
 R.handle(6, 'party', { party: { members: [{ name: 'a' }, { name: 'b' }] } }); R.handle(6, 'hunt-session', sess(383 * 100, 200));
 ok('...in a party of 2 the session\u2019s kills are the party\u2019s: 383 a kill of its own, inside, and it says it is a party (the tool counts solo play)', R.info().find(x => x.n === 6).coins.state === 'inside the game\u2019s range (in a party of 2: the tool counts solo play)');
-R.handle(6, 'party-leave', {}); R.handle(6, 'hunt-session', sess(0, 100, 'bug-1')); ok('...Kanto: no coins, as the game data says', /^none/.test(R.info().find(x => x.n === 6).coins.state));
+ok('...and the account\u2019s party now, for the best-hunt alert (lang-83: an account in a party is not checked)', R.get(6).party === 2, R.get(6).party);
+R.handle(6, 'party-leave', {}); ok('...back to 1 when it leaves', R.get(6).party === 1); R.handle(6, 'hunt-session', sess(0, 100, 'bug-1')); ok('...Kanto: no coins, as the game data says', /^none/.test(R.info().find(x => x.n === 6).coins.state));
 R.handle(6, 'character', { character: { goldenAmuletUntil: Date.now() + 864e5 } }); R.handle(6, 'hunt-session', sess(383 * 1.2 * 100, 100));
 ok('...with the Golden Amulet on: its +20% is expected (460 a kill: inside), and it says so', R.info().find(x => x.n === 6).coins.state === 'inside the game\u2019s range (Golden Amulet on: +20%)', R.info().find(x => x.n === 6).coins);
 R.handle(6, 'hunt-session', { session: { huntId: 'turtwig', kills: 100 } }); ok('...a session without coins says so', R.info().find(x => x.n === 6).coins.state === 'the session sends no coins' && !JSON.stringify(R.info()).includes('38300'));

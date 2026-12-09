@@ -159,4 +159,27 @@ ok('...field-sim.js runs it: kills an hour and hits a kill', simR.killsH > 100 &
 ok('...a hunt that is not in the data: null', M.simInput({ speciesId: 260, level: 677, stats: CARD }, 'nope') === null);
 const t0 = Date.now(); for (let i = 0; i < 20; i++) M.rank({ speciesId: 260, level: 677, stats: CARD }, { daily: ['GROUND'], bonus: 1.5 });
 ok('fast: 20 rankings in under 2 s', Date.now() - t0 < 2000, Date.now() - t0);
+// ---- lang-83: the rule of one check of the "new best hunt" alert (LEVELING.alertStep), and the even-hour slots of the clock
+{
+  const A = LV.alertStep, H = (id, xph) => ({ id: id, name: 'H ' + id, xph: xph });
+  let s = A({}, { best: H('a', 1100), cur: { id: 'c', xph: 1000 }, told: null, at: 5 });
+  ok('alert: a daily-type hunt 10% better than where the account farms, new since the last check: the ! lights, naming it (+10%)', s.flag && s.flag.id === 'a' && s.flag.name === 'H a' && s.flag.pct === 10 && s.best === 'a' && s.told === 'a', s);
+  ok('...the same best at the next check: nothing new (the alert stays until it is seen)', JSON.stringify(A(s, { best: H('a', 1100), cur: { id: 'c', xph: 1000 }, told: H('a', 1100), at: 6 })) === JSON.stringify(s));
+  s = A({}, { best: H('a', 1040), cur: { id: 'c', xph: 1000 }, told: null });
+  ok('...only 4% better: no alert, but it is the best now (it will not alert later unless the best changes)', !s.flag && s.best === 'a' && !s.told, s);
+  ok('...exactly 5% better: it alerts', !!A({}, { best: H('a', 1050), cur: { id: 'c', xph: 1000 } }).flag);
+  s = A({ best: 'a', told: 'a', flag: { id: 'a' } }, { best: H('a', 1200), cur: { id: 'a', xph: 1200 } });
+  ok('...the account went to that hunt: the alert goes, nothing to say', !s.flag && s.best === 'a' && s.told === 'a', s);
+  s = A({ best: 'a', told: 'a', flag: null }, { best: H('b', 1080), cur: { id: 'c', xph: 1000 }, told: H('a', 1050) });
+  ok('no flip-flop: a new best only 3% above the hunt of the last alert does not light it again', !s.flag && s.best === 'b' && s.told === 'a', s);
+  s = A({ best: 'a', told: 'a', flag: null }, { best: H('b', 1200), cur: { id: 'c', xph: 1000 }, told: H('a', 1050) });
+  ok('...one 14% above it does (+20% on where it farms)', s.flag && s.flag.id === 'b' && s.flag.pct === 20 && s.told === 'b', s);
+  s = A({ best: 'a', told: 'a', flag: { id: 'a', pct: 10 } }, { best: H('b', 1300), cur: { id: 'c', xph: 1000 }, told: H('a', 1100) });
+  ok('...an alert not seen yet is replaced by the newer one', s.flag.id === 'b' && s.flag.pct === 30, s);
+  const keep = { best: 'a', told: 'a', flag: { id: 'a' } };
+  ok('...nothing known (no best, or the hunt it is on not worked out): nothing changes', JSON.stringify(A(keep, { best: null, cur: { id: 'c', xph: 1 } })) === JSON.stringify(keep) && JSON.stringify(A(keep, { best: H('b', 9), cur: null })) === JSON.stringify(keep));
+  ok('...where it farms makes no XP (0 an hour): no alert', !A({}, { best: H('a', 1100), cur: { id: 'c', xph: 0 } }).flag);
+  const at = (h, m) => new Date(2026, 11, 8, h, m).getTime(), sl = LV.evenSlot;
+  ok('the even-hour slots of the clock: 00:00-01:59, 02:00-03:59... (14:00 and 15:59 one slot, 16:00 the next, 23:59 and the next day\'s 00:00 two)', sl(at(14, 0)) === sl(at(15, 59)) && sl(at(16, 0)) !== sl(at(15, 59)) && sl(at(23, 59)) !== sl(new Date(2026, 11, 9, 0, 0).getTime()) && sl(at(1, 0)) === sl(at(0, 0)), [sl(at(14, 0)), sl(at(16, 0))]);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

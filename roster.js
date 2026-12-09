@@ -195,7 +195,7 @@ function get(account, q) {
   return { pokemon: list.map(m => Object.assign({}, m)), activeId: st.activeId, readyAt: st.readyAt, kill: st.kill ? Object.assign({}, st.kill) : null, total: all.length, others: rest.length,
     dex: Object.assign({}, st.dex), bestiary: Object.assign({}, st.bestiary), gym: Object.assign({}, st.gym), activeMon: activeMon,
     fights: fightsOut(st),          // lang-81: the measured fights (the Leveling tool)
-    session: st.session ? { huntId: st.session.huntId, kills: st.session.kills, elapsedMs: st.session.elapsedMs, party: st.session.party, speedTime: Object.assign({}, st.session.speedTime) } : null, speedNow: speedNames(st, Date.now()) };
+    session: st.session ? { huntId: st.session.huntId, kills: st.session.kills, elapsedMs: st.session.elapsedMs, party: st.session.party, speedTime: Object.assign({}, st.session.speedTime) } : null, speedNow: speedNames(st, Date.now()), party: st.party || 1 };          // (lang-83: the party now: the best-hunt alert skips an account in a party)
 }
 
 // lang-82: the Leveling tool's own numbers for the hunt an account is on and the Pokémon hunting (the window sends them), for the Diagnostics check

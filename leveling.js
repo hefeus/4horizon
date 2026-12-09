@@ -320,5 +320,25 @@
     return { total: 1 + vip + rest, vip: vip, rest: rest, parts: parts, read: read, only: only, onlySpecies: kill && typeof kill.speciesId === 'number' ? kill.speciesId : null };
   }
 
-  return { make, bonusFrom, STATS, KILL_RATE, WALK_MS, WINDOW_BELOW, WINDOW_ABOVE };
+  // lang-83 (owner, 1.1.2): the "new best hunt" alert. The window checks each account at every even hour of this computer's clock (00:00, 02:00...) and a minute
+  // after the tipo do dia changes; this is the rule of one check. prev: what was kept for the account { best: the best daily-type hunt of the last check, told: the hunt
+  // the last alert named, flag: the alert not seen yet }; now: { best: { id, name, xph } the best daily-type hunt now, cur: { id, xph } the hunt it is on,
+  // told: { id, xph } the hunt the last alert named, worked out now (or null), at: the time }. The "!" lights only for a hunt that is not where the account farms,
+  // that was not the best at the last check, and that makes at least 5% more Pokémon XP an hour than the hunt it is on AND than the hunt of the last alert (no flip-flop).
+  const ALERT_GAIN = 0.05;
+  const evenSlot = ms => { const d = new Date(ms); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() + '-' + Math.floor(d.getHours() / 2); };
+  function alertStep(prev, now) {
+    const p = prev || {}, s = { best: p.best || null, told: p.told || null, flag: p.flag || null }, best = now && now.best, cur = now && now.cur;
+    if (!best || !cur) return s;
+    if (s.flag && s.flag.id === cur.id) s.flag = null;                         // (the account went there: nothing to say any more)
+    if (best.id === cur.id) { s.best = best.id; s.told = cur.id; s.flag = null; return s; }
+    const isNew = best.id !== p.best; s.best = best.id;
+    if (!isNew || !(cur.xph > 0) || !(best.xph >= cur.xph * (1 + ALERT_GAIN))) return s;
+    const told = now.told;
+    if (told && told.xph > 0 && best.xph < told.xph * (1 + ALERT_GAIN)) return s;
+    s.flag = { id: best.id, name: best.name, pct: Math.round((best.xph / cur.xph - 1) * 100), at: now.at || 0 }; s.told = best.id;
+    return s;
+  }
+
+  return { make, bonusFrom, alertStep, evenSlot, ALERT_GAIN, STATS, KILL_RATE, WALK_MS, WINDOW_BELOW, WINDOW_ABOVE };
 });
